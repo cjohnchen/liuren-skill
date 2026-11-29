@@ -88,6 +88,7 @@ python3 keming_name.py 乙亥 丑 辰
 | `references/14_起手扫描卡.md` | 起手问句＋十二宫天将硬动作＋已实测的零信息判据 |
 | `references/15_跨门判据索引.md` | 同一判据在各门的读法；第 38 条＝判据强度分级 A/B/C |
 | `scripts/form.py` | 起盘主程序（三传、四课、天将、旬空、类神、神煞、禄马、年命、课名） |
+| `scripts/shensha.py` | **神煞总表**（2026-11-29 新增）：日干／三合五路／月建／年支／旬／固定 六层起例，库内 547 条断言验过 93% |
 | `scripts/engine.py` `blind.py` `nianming.py` | 排盘内核、天将贵人、年命 |
 | `scripts/pan_check.py` | 核盘（材料常错，2.3% 的案子月将或时支标错） |
 | `scripts/batch_form.py` | 按 keys.json 整批起盘（需案例集，见下） |
