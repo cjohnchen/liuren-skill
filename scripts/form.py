@@ -130,12 +130,12 @@ def fmt_ming(day, t, jb, ming, age, sex="男"):
         xn = N.xingnian(age, sex)
         up = t[xn[1]]
         under = {v: k for k, v in t.items()}.get(xn[1], "?")   # 行年所临地盘位
-        cs = B.changsheng(day[0], xn[1])
+        cs = B.changsheng_shigan(day[0], xn[1])
         wx = cs_wx(day[0], xn[1])
         dbl = f"（**两派：十干派 {cs} ／ 五行派 {wx}**）" if cs != wx else ""
         L.append(f"行年 {xn}（虚岁{age}·{sex}）上见 {up}（{jb.get(up,'?')}／{B.liuqin(day[0],up)}／{B.changsheng(day[0],up)}）"
                  f"；**临地盘 {under}**（{xn[1]}加{under}，看挫锋/截断）"
-                 f"；**行年支 {xn[1]} 对日干 {day[0]} ＝ {cs}**{dbl}")
+                 f"；**行年支 {xn[1]} 对日干 {day[0]} ＝ 五行派{wx}（十干派{cs}）**{dbl}")
         if cs in ("绝", "墓", "死") or wx in ("绝", "墓", "死"):
             L.append(f"　→ 行年落 **{cs}／{wx}** 地（取其一即已入死墓绝）："
                      "**断死期／终局之年即在此**（「亥为丁之绝地」即此），不可只写「有虚惊」")
@@ -316,6 +316,9 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         p, o, s, n, sh, j = cell(z, jb)
         lq = B.liuqin(gan, z)
         cs = B.changsheng(gan, z)
+        # 2026-11-29：正断用五行派；两派不同时在括号里并记十干派，免得旧口径看不见
+        _cs10 = B.changsheng_shigan(gan, z)
+        _csc = f"{cs}（十干{_cs10}）" if _cs10 != cs else cs
         state = []
         if z in ks:
             state.append("空")
@@ -329,7 +332,7 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         if under == _mw and "墓" not in state:
             state.append("坐墓")
         ustate = "（空）" if under in ks else ""
-        L.append(f"| {nm} | {z} | {under}{ustate} | {j} | {p}／{o}／{s} | {n} | {sh} | {lq} | {cs} | {'·'.join(state) or '—'} |")
+        L.append(f"| {nm} | {z} | {under}{ustate} | {j} | {p}／{o}／{s} | {n} | {sh} | {lq} | {_csc} | {'·'.join(state) or '—'} |")
     L.append("")
     # 气局
     qn, qr, ys, yy = qi(ch, gan)
@@ -561,6 +564,41 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         L.append(f"**励德**（贵人{_ld[0]}临地盘{inv.get(_ld[0])}，卯酉之位）＝**宅必迁移、离家出门**"
                  "（641 签证案「贵临卯酉为励德课，宅必迁移，主离家出门」，未乘朱雀临干＝签证到人、乘飞机出国）。"
                  "占迁移、出国、调动见此＝**动得成**，占病见之＝**须换地方治／转院**。")
+    # 引从（2026-11-29 立，02 〇前之三十九，全库原无此条）
+    #   三路都查：本命／日干寄宫／行年。取该支在十二支序列上的**前一位为引、后一位为从**，
+    #   两位俱见于课传，才算成。三传首尾夹中传只是最常见的那一种形态，不是定义。
+    try:
+        _yc = []
+        if ming and ming in D:
+            _yc.append((ming, "本命"))
+        if JI.get(gan) in D:
+            _yc.append((JI[gan], "日干寄宫"))
+        if nian and nian in D:
+            _yc.append((nian, "行年"))
+        # 「在课传」＝四课上神＋三传，不含天地盘全表（t 是十二支全映射，用它会把整盘算成课传）
+        _in = {gs, gy, zs, zy} | set(ch)
+        _hits = {}
+        for _z0, _lab in _yc:
+            _pv = D[(D.index(_z0) - 1) % 12]
+            _nx = D[(D.index(_z0) + 1) % 12]
+            if _pv in _in and _nx in _in:
+                _hits.setdefault((_pv, _z0, _nx), [])
+                if _lab not in _hits[(_pv, _z0, _nx)]:
+                    _hits[(_pv, _z0, _nx)].append(_lab)
+        for (_pv, _z0, _nx), _labs in _hits.items():
+            _lab = "／".join(_labs)
+            _cp, _cn = B.changsheng(gan, _pv), B.changsheng(gan, _nx)
+            _q = ""
+            if _cp in ("长生", "冠带", "临官", "帝旺") and _cn in ("病", "死", "墓", "绝"):
+                _q = "本盘**引强从弱**——起手旺、收尾衰，开局有劲、后程乏力。"
+            elif _cn in ("长生", "冠带", "临官", "帝旺") and _cp in ("病", "死", "墓", "绝"):
+                _q = "本盘**引弱从强**——起手推不动、越走越有劲。"
+            L.append(f"**引从**（{_lab}＝{_z0}）：**{_pv}（引）—{_z0}—{_nx}（从）**，"
+                     f"引从两位俱在课传＝**前引后从、事有次序而进**，宜出行、迁移；"
+                     f"所夹是其{_lab}＝**亲身经历、躲不开**——不是「被压住」。"
+                     f"引{_pv}＝{_cp}、从{_nx}＝{_cn}。{_q}")
+    except Exception:
+        pass
     _qg = D[(D.index(JI[gan]) + 1) % 12]
     _qz = D[(D.index(zhi) + 1) % 12]
     # 第三型「罗网自裹」：干上既为本命、又为日干之墓（686「干上辰为本命作墓神墓日，格为罗网自裹，为极凶之格」）
@@ -1659,13 +1697,12 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         L.append("**入墓两读**：活物（人·畜）入墓＝**死／亡**；死物（证件·钥匙·钱）入墓＝**藏**。"
                  "先定问的是人还是物，再取读法（乙酉案：狗戌入墓，我读「藏」，实为死在自己家附近）。")
         # 长生双派：凡结论依赖日干长生判生死，两派并列
-        def _cs_wx(g, z):
-            base = {"木": "亥", "火": "寅", "金": "巳", "水": "申", "土": "申"}[WXG[g]]
-            seq = ["长生", "沐浴", "冠带", "临官", "帝旺", "衰", "病", "死", "墓", "绝", "胎", "养"]
-            return seq[(D.index(z) - D.index(base)) % 12]
-        L.append(f"**日干长生双派**（判生死必看）：十干派 {gan}见{gs}＝{B.changsheng(gan, gs)}；"
-                 f"五行派 {gan}见{gs}＝{_cs_wx(gan, gs)}；见{c1}：十干派 {B.changsheng(gan, c1)}／"
-                 f"五行派 {_cs_wx(gan, c1)}。**两派不一致时，生死不许只取一派**"
+        # （旧内联 _cs_wx 已删：与模块级 cs_wx/WX_START 重复，五行派统一由 B.changsheng 出）
+        # 2026-11-29 标注订正：B.changsheng 已改五行派，十干派须显式调 changsheng_shigan()，
+        #   否则两栏恒同、对照失效（丁酉案那种分歧会被抹平）。
+        L.append(f"**日干长生双派**（判生死必看）：十干派 {gan}见{gs}＝{B.changsheng_shigan(gan, gs)}；"
+                 f"五行派 {gan}见{gs}＝{B.changsheng(gan, gs)}；见{c1}：十干派 {B.changsheng_shigan(gan, c1)}／"
+                 f"五行派 {B.changsheng(gan, c1)}。**两派不一致时，生死不许只取一派**"
                  "（丁酉案：十干派读「死」，原文按五行派读「长生，为长辈」，我据十干派判死，人其实只是迷路）。")
         L.append("")
     # 失物门九问（2026-11-26 建六问，同日第五批扩为九问）：三批 3.8/9、3.2/6、5.0/9
