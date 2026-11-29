@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""预测文件自检：每案必须实际写下这些字串，否则判不合格。
+不是提醒，是卡口——过不了 lint 的判定不算数。
+
+分门：
+  single（默认）单事门：五类必查项（年命/空亡/类神/禄马/墓绝）——多路验证同一结论
+  life   终身门：三查（排他句/贴身二神/末传或发用依据）——只许答一件事，答到底
+
+用法：
+  python3 tools/lint_pred.py data/rej12_pred.md
+  python3 tools/lint_pred.py --gate life data/life4_pred.md
+"""
+import re, sys
+
+REQ_SINGLE = [
+    ("年命", r"行年|本命|原文无年命|无年命", "未查行年/本命"),
+    ("空亡", r"旬空|落空|空亡|不空", "未把旬空与三传/干支上神对一遍"),
+    ("类神", r"类神|为婢|为马|为牛|为田|为井|为灶|为门户|为舟|为血|为坟墓|为寺|为足", "未做类神落地"),
+    ("禄马", r"禄|驿马|天马", "未查禄马"),
+    ("墓绝", r"墓|绝|长生|临官|帝旺", "未查墓/绝/长生"),
+]
+
+# 终身门：不查齐全，查"浓度"——一条主断＋一条排他＋一条依据链
+REQ_LIFE = [
+    ("排他", r"只利|余不利|不能别作|只能|别无|止此|再无", "未写排他句（原书终身断必封死其余路）"),
+    ("贴身二神", r"干上|干阴", "未用干上/干阴定贴身之事"),
+    ("依据链", r"末传|发用|初传", "未落到末传或发用的具体类神"),
+]
+
+
+# 胎产门：四问固定（男女／期／母／子），不套单事门五项
+REQ_BIRTH = [
+    ("男女", r"\*\*男女\*\*|男|女", "未断男女"),
+    ("产期", r"产期|日生|时生|月.{0,3}生|产在", "未定产期"),
+    ("母", r"\*\*母\*\*|母", "未论母"),
+    ("子", r"\*\*子\*\*|子|胎", "未论子"),
+]
+
+
+def blocks(txt):
+    out = {}
+    for blk in re.split(r"\n## ", txt)[1:]:
+        m = re.match(r"(?:案\s*)?([A-Za-z]+\d*|\d+)", blk)
+        if m:
+            out[m.group(1)] = blk
+    return out
+
+
+def xunkong_of(blk):
+    """案内声明的旬空两字：甲午旬 辰巳空 / 旬空：辰巳 / 辰巳空"""
+    m = re.search(r"旬\s*([子丑寅卯辰巳午未申酉戌亥]{2})\s*空", blk)
+    if m:
+        return set(m.group(1))
+    m = re.search(r"([子丑寅卯辰巳午未申酉戌亥]{2})\s*空", blk)
+    if m:
+        return set(m.group(1))
+    return None
+
+
+KONG_CLAIM = re.compile(r"(?:发用|初传|中传|末传)\s*([子丑寅卯辰巳午未申酉戌亥])\s*空")
+
+
+def check_kong(blk):
+    """旬空自洽：pred 说「末传卯空」，卯就得真在这旬的空亡里。
+    lint 原来只查'有没有写空亡'，不查'空得对不对'——本批案4 就是这样漏过去的。"""
+    xk = xunkong_of(blk)
+    if not xk:
+        return []
+    bad = []
+    for m in KONG_CLAIM.finditer(blk):
+        z = m.group(1)
+        if z not in xk:
+            bad.append((z, "".join(sorted(xk))))
+    return bad
+
+
+def lint(path, gate="single"):
+    req = {"life": REQ_LIFE, "birth": REQ_BIRTH}.get(gate, REQ_SINGLE)
+    txt = open(path, encoding="utf-8").read()
+    bs = blocks(txt)
+    bad = []
+    for n, blk in bs.items():
+        miss = [(k, why) for k, pat, why in req if not re.search(pat, blk)]
+        kb = check_kong(blk)
+        if miss or kb:
+            bad.append((n, miss, kb))
+    total = len(bs)
+    print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
+    for n, miss, kb in bad:
+        if miss:
+            print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
+            for k, why in miss:
+                print(f"        {k}：{why}")
+        for z, xk in kb:
+            print(f"  案{n} 旬空不符：写「{z}空」，本旬实空「{xk}」")
+    return total - len(bad), total
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    gate = "single"
+    if "--gate" in a:
+        i = a.index("--gate")
+        gate = a[i + 1]
+        a = a[:i] + a[i + 2:]
+    for p in a or ["data/rej12_pred.md"]:
+        lint(p, gate)
