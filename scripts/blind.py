@@ -20,12 +20,15 @@ GUI = {"甲": ("丑", "未"), "戊": ("丑", "未"), "庚": ("丑", "未"),
 JIANG12 = ["贵人", "螣蛇", "朱雀", "六合", "勾陈", "青龙",
            "天空", "白虎", "太常", "玄武", "太阴", "天后"]
 
-# 十二长生起点：按天干各定（阴干逆布）
-# 土不列阴阳：戊己同起申、同顺行（"五行长生"派）。
-# 依据：全库戊己长生/墓/绝/死断言 160 条，申派 76.2%、寅酉派 23.1%；
-# 己日尤悬殊 86% : 13%（己死卯、己绝巳、己墓辰、己长生申四项全对）。
-CS = {"甲": "亥", "乙": "午", "丙": "寅", "丁": "酉", "戊": "申",
-      "己": "申", "庚": "巳", "辛": "子", "壬": "申", "癸": "卯"}
+# 十二长生：六壬用「五行长生」，不分阴阳、一律顺行——
+#   木同起亥（甲乙）、火同起寅（丙丁）、金同起巳（庚辛）、水同起申（壬癸）、
+#   土同起申（戊己，随水）。
+# 依据：壬占主流用五行派；本库 160 条戊己断言五行派 76.2%（申起）。
+# 2026-11-29 订正：旧表按「十干派」（阴干逆行，辛起子）布，导致辛日
+#   巳＝死、辰＝墓、子＝长生、亥＝沐浴，四值全反。十干派只作括号对照，
+#   见 changsheng_shigan()，不再作正断。
+CS = {"甲": "亥", "乙": "亥", "丙": "寅", "丁": "寅", "戊": "申",
+      "己": "申", "庚": "巳", "辛": "巳", "壬": "申", "癸": "申"}
 # 旧派（十干长生：戊寅起、己酉起逆行），保留以便 A/B 与回退
 CS_ALT = {"戊": ("寅", True), "己": ("酉", False)}
 CS12 = ["长生", "沐浴", "冠带", "临官", "帝旺", "衰", "病", "死", "墓", "绝", "胎", "养"]
@@ -78,11 +81,20 @@ def jiangbu(day, shi, tp):
     return out, gui, pos, ("顺" if fwd else "逆")
 
 def changsheng(gan, zhi):
+    """五行派长生：不分阴阳，一律顺行（正断）。"""
     zhi = fixz(zhi)
     if zhi not in D: return "?"
     st = CS[gan]
     i = (D.index(zhi) - D.index(st)) % 12
-    # 阳干顺行，阴干逆行；土（戊己）不分阴阳，皆顺行
+    return CS12[i]
+
+
+def changsheng_shigan(gan, zhi):
+    """十干派长生：阳顺阴逆（旧口径，只作括号对照，不作断）。"""
+    zhi = fixz(zhi)
+    if zhi not in D: return "?"
+    st = CS[gan]
+    i = (D.index(zhi) - D.index(st)) % 12
     if gan in "甲丙戊庚壬" or gan == "己":
         return CS12[i]
     return CS12[(-i) % 12]
@@ -91,7 +103,7 @@ def changsheng(gan, zhi):
 def changsheng_alt(gan, zhi):
     """旧派长生（戊寅起、己酉起逆行），供 A/B"""
     if gan not in CS_ALT:
-        return changsheng(gan, zhi)
+        return changsheng_shigan(gan, zhi)
     st, fwd = CS_ALT[gan]
     i = (D.index(fixz(zhi)) - D.index(st)) % 12
     return CS12[i] if fwd else CS12[(-i) % 12]
@@ -169,12 +181,16 @@ def pan(info):
     if info.get("chuan"):
         cs_ = " → ".join(f"{c}({jb.get(c,'?')}/{liuqin(day[0],c)})" for c in info["chuan"])
         L.append(f"三传：{cs_}")
-        L.append("　长生：" + " ".join(f"{c}={changsheng(day[0],c)}" for c in info["chuan"]))
+
+        def _cs(x, g=day[0]):
+            a, b = changsheng(g, x), changsheng_shigan(g, x)
+            return f"{x}={a}" + ("" if a == b else f"(十干:{b})")
+        L.append("　长生：" + " ".join(_cs(c) for c in info["chuan"]))
     if info.get("month"):
         L.append("日干" + day[0] + "在" + info["month"] + "月：" +
                  f"{changsheng(day[0], info['month'])}")
     # 四课神长生
-    L.append("四课长生：" + " ".join(f"{x}={changsheng(day[0],x)}" for x in sk))
+    L.append("四课长生：" + " ".join(_cs(x) for x in sk))
     # 本命上神
     bm = re.search(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥])生", info.get("benming", ""))
     if bm:
