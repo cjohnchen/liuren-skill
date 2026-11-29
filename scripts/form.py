@@ -519,14 +519,20 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         _c, _m, _ns = KN.names(day, jiang, shi)
         _mode_s = _m
         _ns_names = [n for n, _why in _ns]
+        # 课名与取传法分列：_m 是九宗门取传路径（贼克-涉害见机），传统课名在 _ns_names。
+        # 2026-11-30：盲测时把 _m 当课名抄进题面，出来「课名：贼克-涉害」，等于没落到课名。此处改显。
+        _sub = next((s for s in ("见机", "察微", "缀瑕") if s in _m), "")
+        _cn = ""
+        if _ns_names:
+            _cn = _ns_names[0] + ("·" + _sub if (_sub and _ns_names[0] == "涉害") else "")
         if _ns:
             _parts = []
             for n, _why in _ns:
                 _r = KN.read(n, gate)
                 _parts.append(f"**{n}**＝{KN.MEAN.get(n, '待查')}" + (f"｜**{gate}门读**：{_r}" if _r else ""))
-            L.append(f"**课名**（{_m}）：" + "；".join(_parts))
+            L.append(f"**课名**：{_cn}（取传法：{_m}）：" + "；".join(_parts))
         else:
-            L.append(f"**课名**（{_m}）：无专名（只有九宗门课体，按课体读）")
+            L.append(f"**课名**：无专名（取传法：{_m}，按课体读）")
     except Exception as e:
         L.append(f"**课名**：计算失败 {e}")
     # 集应钤查书（2026-11-28）：本书 720 课目录，排盘后直接落到页码
