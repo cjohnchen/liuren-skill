@@ -239,12 +239,14 @@ def shensha(day, month, year, ming="", nian="", xun=""):
     # 日干·游都鲁都
     put(YOUDU[gan], "游都", "干")
     put(_chong(YOUDU[gan]), "鲁都", "干")
-    # 破碎：日支孟酉·仲巳·季丑（35/35）；月建另出「月破碎」
+    # 破碎：日支孟酉·仲巳·季丑（35/35）。日破碎进成败层；
+    # 月破碎（月建孟酉·仲巳·季丑）**只进程度层**——单见只写「打折」，不许写破败/剖腹，
+    # 须与日破碎同支（日月破碎）才升为实体（见 02 〇前之四十一，全库 6 见无一定成败者）
     _pd = "酉" if zhi in "寅申巳亥" else ("巳" if zhi in "子午卯酉" else "丑")
     put(_pd, "破碎", "日")
     if _add(month, 0) == month:
         _pm = "酉" if month in "寅申巳亥" else ("巳" if month in "子午卯酉" else "丑")
-        put(_pm, "月破碎", "月")
+        put(_pm, "月破碎", "月·仅程度")
     # 年支系（未传年支则整组不出，不许默认按「春」硬算）
     if year:
         put(_bingfu(year), "病符", "年")
