@@ -7,6 +7,9 @@
   single（默认）单事门：五类必查项（年命/空亡/类神/禄马/墓绝）——多路验证同一结论
   life   终身门：三查（排他句/贴身二神/末传或发用依据）——只许答一件事，答到底
 
+流程卡口（2026-11-30 后新增，--legacy 跳过）：
+  神煞点名／局／偏向／此刻·终局／限／凶结构／p 分辨率／另一读／合冲
+
 用法：
   python3 tools/lint_pred.py data/rej12_pred.md
   python3 tools/lint_pred.py --gate life data/life4_pred.md
@@ -183,6 +186,34 @@ def check_dual(blk):
     return []
 
 
+# 合冲必答（2026-11-30 立，古籍主题审计补 B+ 后）：
+# 17_冲合总表 的组合层原来只是"查阅型"——同一处「合处逢冲」，讼门读散、行门读改期、
+# 婚门读先恩爱后分手、返吟见合读"根本没去"。分门差异靠记忆，必错（475 判取消、
+# 696 判不散、414 判散，三案都是把合冲读成单一方向）。
+# 按铁律 86：不能变成字段的规则不算生效。故要求一行写清三件事，无则明写"无合无冲"。
+HH = re.compile(r"合冲[*\s]*[：:]\s*([^\n]*)")
+# 注意：字段名「合冲」自身含「冲」字，不能用 `"冲" in line` 判——删掉冲位也照样过。
+# 必须按标签匹配：合＝／合在，冲＝／冲在。整句否认的「无合无冲」单列一路。
+HH_NONE = re.compile(r"无合无冲|无合亦无冲|合冲皆无")
+
+
+def check_hh(blk):
+    m = HH.search(blk)
+    if not m:
+        return ["未写「合冲：」行（合在哪／冲在哪／读作什么；无则写「无合无冲」）"]
+    line = m.group(1)
+    if HH_NONE.search(line):
+        return []
+    errs = []
+    if not re.search(r"合\s*[＝=：:]|合在|合于", line):
+        errs.append("合冲行没写清「合在哪」（用「合＝…」或「合在…」）")
+    if not re.search(r"冲\s*[＝=：:]|冲在|冲于", line):
+        errs.append("合冲行没写清「冲在哪」（用「冲＝…」或「冲在…」）")
+    if not re.search(r"读作|读为|判为|不作", line):
+        errs.append("合冲行没写读法（读作／判为／不作）")
+    return errs
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -256,11 +287,12 @@ def lint(path, gate="single", legacy=False):
         xg = [] if legacy else check_xiong(blk)
         pr = [] if legacy else check_pres(blk)
         du = [] if legacy else check_dual(blk)
-        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du:
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du))
+        hh = [] if legacy else check_hh(blk)
+        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du or hh:
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -287,6 +319,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 分辨率：{e}")
         for e in du:
             print(f"  案{n} 另一读：{e}")
+        for e in hh:
+            print(f"  案{n} 合冲：{e}")
     return total - len(bad), total
 
 
