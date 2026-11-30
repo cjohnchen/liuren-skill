@@ -153,6 +153,24 @@ def check_xiong(blk):
     return []
 
 
+# p 分辨率（2026-11-30 立，第十一批 163 案）：
+# 160/163 案 p 落在 0.38-0.62，无一个 >=0.7 或 <=0.3——"没读懂就报中间"。
+# 卡口不逼你判对，只逼你承认"读不出"：p 在 0.45-0.55 之间，必须明写读不出/两可。
+PRES = re.compile(r"p\s*=\s*([0-9.]+)")
+
+
+def check_pres(blk):
+    m = PRES.search(blk.split("\n", 1)[0])
+    if not m:
+        return []
+    v = float(m.group(1))
+    if 0.45 <= v <= 0.55:
+        if re.search(r"读不出|两可|无分辨率|不敢定", blk):
+            return []
+        return ["p=%s 落在中间区（0.45-0.55）却没写「读不出／两可」——要么给到 ≤0.3／≥0.7，要么承认读不出" % m.group(1)]
+    return []
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -224,11 +242,12 @@ def lint(path, gate="single", legacy=False):
         ly = [] if legacy else check_layer(blk)
         lm = [] if legacy else check_limit(blk)
         xg = [] if legacy else check_xiong(blk)
-        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg:
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg))
+        pr = [] if legacy else check_pres(blk)
+        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr:
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -251,6 +270,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 限：{e}")
         for e in xg:
             print(f"  案{n} 凶结构：{e}")
+        for e in pr:
+            print(f"  案{n} 分辨率：{e}")
     return total - len(bad), total
 
 
