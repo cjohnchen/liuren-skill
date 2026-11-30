@@ -824,6 +824,20 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         L.append("　→ 来源：日＝日支三合／月＝月建／年＝年支／命＝本命／行＝行年／干＝日干／旬＝旬遁／固＝固定支位。"
                  "**同一位带两三个煞是常态，取用看命题**：问病取血支血忌死气，问财取月破大耗，"
                  "问婚取桃花天喜，问行人取驿马丁马，问丧取丧门吊客。**煞不单独定吉凶**，只作加码或提醒。")
+        # ── 点名三样（2026-11-30 立，3.89）：把「要不要读」改成「照抄哪一行」──
+        # 136 批八案每案都抄了神煞行、断时一个没用；摩擦越小越可能真用。
+        _by_name = {}
+        for z, v in _sha_rows:
+            for n, _src in v:
+                _by_name.setdefault(n, z)
+        _pick = [f"{nm}＝{_by_name[nm]}" for nm in ("胎神", "血支", "游都", "鲁都") if nm in _by_name]
+        _k2 = ""
+        if day in _GZ60:
+            _i0 = (_GZ60.index(day) // 10) * 10
+            _k2 = D[(_i0 + 10) % 12] + D[(_i0 + 11) % 12]
+        _pick.append("旬空＝" + (_k2 or "?"))
+        L.append("　**点名三样**（断前必报，3.89）：" + "｜".join(_pick)
+                 + "　→ 表上没有的写「无」；点完每样给处置：**用／不用（写为什么）／改轴／存疑**。")
 
     # 天将义项：只列贴身二神与三传涉及者，避免刷屏
     _kj = [jb.get(gs), jb.get(zs)] + [jb.get(x) for x in ch[:3]]

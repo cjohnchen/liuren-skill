@@ -37,6 +37,28 @@ REQ_BIRTH = [
     ("子", r"\*\*子\*\*|子|胎", "未论子"),
 ]
 
+# 跨门卡口（2026-11-30 立，136 批 5/8 错在同一处）：
+# 断前必须从神煞总览点名读三样——胎神／血支／游都，且至少一样要进判词。
+# 136 批八案每案都抄了一行「神煞：干上…｜支上…」，断的时候一个没用
+# （68 支上胎神＋死气、603 干上血支、277 支上游都、48 支阴午白虎、821 遁丁）。
+SHEN3 = ["胎神", "血支", "游都"]
+
+
+def check_shen(blk):
+    """神煞点名：一行「神煞点名：胎神＝X｜血支＝X｜游都＝X｜本门＝…」＋判词里至少用过一样。
+    点不出名字＝没读；抄了不用＝白读。两条都算不合格。"""
+    m = re.search(r"神煞点名[：:]([^\n]*)", blk)
+    if not m:
+        return ["未写「神煞点名」行（胎神／血支／游都三样没点）"]
+    errs = []
+    miss = [s for s in SHEN3 if s not in m.group(1)]
+    if miss:
+        errs.append("点名行缺：" + "、".join(miss))
+    rest = blk[:m.start()] + blk[m.end():]
+    if not any(s in rest for s in SHEN3):
+        errs.append("三样点了但判词里一样没用（抄了不用）")
+    return errs
+
 
 def blocks(txt):
     out = {}
@@ -83,17 +105,20 @@ def lint(path, gate="single"):
     for n, blk in bs.items():
         miss = [(k, why) for k, pat, why in req if not re.search(pat, blk)]
         kb = check_kong(blk)
-        if miss or kb:
-            bad.append((n, miss, kb))
+        se = check_shen(blk)
+        if miss or kb or se:
+            bad.append((n, miss, kb, se))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb in bad:
+    for n, miss, kb, se in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
                 print(f"        {k}：{why}")
         for z, xk in kb:
             print(f"  案{n} 旬空不符：写「{z}空」，本旬实空「{xk}」")
+        for e in se:
+            print(f"  案{n} 神煞：{e}")
     return total - len(bad), total
 
 
