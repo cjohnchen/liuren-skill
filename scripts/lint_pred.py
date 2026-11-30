@@ -51,7 +51,13 @@ def check_shen(blk):
     if not m:
         return ["未写「神煞点名」行（胎神／血支／游都三样没点）"]
     errs = []
-    miss = [s for s in SHEN3 if s not in m.group(1)]
+    # 病门／胎产门：固定三样之外必点「死气」（2026-11-30 第七批立）
+    # 337 死气临官鬼判成"命可保"、674 死气发用没点名——两案同一缺项。
+    title = blk.split("\n", 1)[0]
+    need = list(SHEN3)
+    if ("病" in title) or ("产" in title) or ("胎" in title):
+        need.append("死气")
+    miss = [s for s in need if s not in m.group(1)]
     if miss:
         errs.append("点名行缺：" + "、".join(miss))
     rest = blk[:m.start()] + blk[m.end():]
@@ -66,8 +72,9 @@ def check_shen(blk):
 
 # 局声明（2026-11-30 立，34/42）：三传成局先报局名；不成局写「不成局」。
 # 34 工具已打印「气局：三合金局；克我（官鬼局）」，我整行跳过，拆成六亲顺生。
+# 2026-11-30 第七批：补「我生」（泄气）与「三会」（方局，寅卯辰一类）——两者都是合法局向，不该误报。
 JU = re.compile(r"(?:气)?局[*\s]*[：:]([^\n]*)")
-JU_OK = ("三合", "不成局", "克我", "生我", "我克", "同气", "比", "六合")
+JU_OK = ("三合", "不成局", "克我", "生我", "我克", "我生", "同气", "比", "六合", "三会")
 
 
 def check_ju(blk):
@@ -76,6 +83,16 @@ def check_ju(blk):
         return ["未写「局：」行（成局先报局名，不成局写「不成局」）"]
     if not any(k in m.group(1) for k in JU_OK):
         return ["局行看不出局名或对日干的关系"]
+    return []
+
+
+def check_sex(blk):
+    """胎产门硬句：男女＝报 0.5，无例外（567 判反后立）。
+    674 我写 p(生女)=0.55，违反自己立的规矩——卡口补上。"""
+    for m in re.finditer(r"p\((?:生)?(?:男|女)[^)]*\)\s*=\s*([0-9.]+)", blk):
+        v = float(m.group(1))
+        if abs(v - 0.5) > 1e-9:
+            return ["男女概率写成 %s——本门硬句：男女＝报 0.5，无例外" % m.group(1)]
     return []
 
 
@@ -143,11 +160,12 @@ def lint(path, gate="single"):
         se = check_shen(blk)
         ax = check_axes(blk) if gate == "life" else []
         ju = check_ju(blk) if gate in ("single", "life") else []
-        if miss or kb or se or ax or ju:
-            bad.append((n, miss, kb, se, ax, ju))
+        sx = check_sex(blk) if gate == "birth" else []
+        if miss or kb or se or ax or ju or sx:
+            bad.append((n, miss, kb, se, ax, ju, sx))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju in bad:
+    for n, miss, kb, se, ax, ju, sx in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -160,6 +178,8 @@ def lint(path, gate="single"):
             print(f"  案{n} 终身轴：{e}")
         for e in ju:
             print(f"  案{n} 局：{e}")
+        for e in sx:
+            print(f"  案{n} 男女：{e}")
     return total - len(bad), total
 
 
