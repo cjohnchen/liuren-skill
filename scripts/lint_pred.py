@@ -55,9 +55,28 @@ def check_shen(blk):
     if miss:
         errs.append("点名行缺：" + "、".join(miss))
     rest = blk[:m.start()] + blk[m.end():]
-    if not any(s in rest for s in SHEN3):
-        errs.append("三样点了但判词里一样没用（抄了不用）")
+    # 「用过」两条路：判词正文引用了神名，或点名行内直接写了处置（用／改轴／存疑）。
+    # 放宽原因（2026-11-30）：真实预测常把处置写在行内（「胎神＝酉（用：妻孕）」），
+    # 只要求正文再提一次会误报。
+    handled = re.search(r"(?<![不])用|改轴|存疑|不报", m.group(1))
+    if not any(s in rest for s in SHEN3) and not handled:
+        errs.append("三样点了但既无处置、判词里也没用（抄了不用）")
     return errs
+
+
+# 局声明（2026-11-30 立，34/42）：三传成局先报局名；不成局写「不成局」。
+# 34 工具已打印「气局：三合金局；克我（官鬼局）」，我整行跳过，拆成六亲顺生。
+JU = re.compile(r"(?:气)?局[*\s]*[：:]([^\n]*)")
+JU_OK = ("三合", "不成局", "克我", "生我", "我克", "同气", "比", "六合")
+
+
+def check_ju(blk):
+    m = JU.search(blk)
+    if not m:
+        return ["未写「局：」行（成局先报局名，不成局写「不成局」）"]
+    if not any(k in m.group(1) for k in JU_OK):
+        return ["局行看不出局名或对日干的关系"]
+    return []
 
 
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
@@ -122,11 +141,12 @@ def lint(path, gate="single"):
         kb = check_kong(blk)
         se = check_shen(blk)
         ax = check_axes(blk) if gate == "life" else []
-        if miss or kb or se or ax:
-            bad.append((n, miss, kb, se, ax))
+        ju = check_ju(blk) if gate in ("single", "life") else []
+        if miss or kb or se or ax or ju:
+            bad.append((n, miss, kb, se, ax, ju))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax in bad:
+    for n, miss, kb, se, ax, ju in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -137,6 +157,8 @@ def lint(path, gate="single"):
             print(f"  案{n} 神煞：{e}")
         for e in ax:
             print(f"  案{n} 终身轴：{e}")
+        for e in ju:
+            print(f"  案{n} 局：{e}")
     return total - len(bad), total
 
 
