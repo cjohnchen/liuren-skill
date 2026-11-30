@@ -142,6 +142,17 @@ def check_limit(blk):
     return []
 
 
+# 凶结构先扫（2026-11-30 立，第十批六错同根）：
+# 六案都是先抓一格吉神（禄/马/长生/青龙），同盘刑、鬼临、死气、墓、空坐克全跳过。
+XIONG = re.compile(r"凶结构[*\s]*[：:]")
+
+
+def check_xiong(blk):
+    if not XIONG.search(blk):
+        return ["未写「凶结构：」行（刑／鬼临／死气／墓／空坐克先扫，再写吉神）"]
+    return []
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -212,11 +223,12 @@ def lint(path, gate="single", legacy=False):
         bi = [] if legacy else check_bias(blk)
         ly = [] if legacy else check_layer(blk)
         lm = [] if legacy else check_limit(blk)
-        if miss or kb or se or ax or ju or sx or bi or ly or lm:
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm))
+        xg = [] if legacy else check_xiong(blk)
+        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg:
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -237,6 +249,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 层次：{e}")
         for e in lm:
             print(f"  案{n} 限：{e}")
+        for e in xg:
+            print(f"  案{n} 凶结构：{e}")
     return total - len(bad), total
 
 
