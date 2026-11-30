@@ -47,7 +47,7 @@ SHEN3 = ["胎神", "血支", "游都"]
 def check_shen(blk):
     """神煞点名：一行「神煞点名：胎神＝X｜血支＝X｜游都＝X｜本门＝…」＋判词里至少用过一样。
     点不出名字＝没读；抄了不用＝白读。两条都算不合格。"""
-    m = re.search(r"神煞点名[：:]([^\n]*)", blk)
+    m = re.search(r"神煞点名[*\s]*[：:]([^\n]*)", blk)
     if not m:
         return ["未写「神煞点名」行（胎神／血支／游都三样没点）"]
     errs = []
@@ -60,9 +60,24 @@ def check_shen(blk):
     return errs
 
 
+# 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
+# 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
+AX4 = ["身", "寿", "业", "家口"]
+
+
+def check_axes(blk):
+    """终身门：必须有「终身四轴：身＝…｜寿＝…｜业＝…｜家口＝…」一行，四轴全在。
+    无信息写「不报」，但不许整轴缺失。"""
+    m = re.search(r"终身四轴[*\s]*[：:]([^\n]*)", blk)
+    if not m:
+        return ["未写「终身四轴」行（身／寿／业／家口逐轴表态）"]
+    miss = [a for a in AX4 if a not in m.group(1)]
+    return ["四轴行缺：" + "、".join(miss)] if miss else []
+
+
 def blocks(txt):
     out = {}
-    for blk in re.split(r"\n## ", txt)[1:]:
+    for blk in re.split(r"(?:^|\n)## ", txt)[1:]:
         m = re.match(r"(?:案\s*)?([A-Za-z]+\d*|\d+)", blk)
         if m:
             out[m.group(1)] = blk
@@ -106,11 +121,12 @@ def lint(path, gate="single"):
         miss = [(k, why) for k, pat, why in req if not re.search(pat, blk)]
         kb = check_kong(blk)
         se = check_shen(blk)
-        if miss or kb or se:
-            bad.append((n, miss, kb, se))
+        ax = check_axes(blk) if gate == "life" else []
+        if miss or kb or se or ax:
+            bad.append((n, miss, kb, se, ax))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se in bad:
+    for n, miss, kb, se, ax in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -119,6 +135,8 @@ def lint(path, gate="single"):
             print(f"  案{n} 旬空不符：写「{z}空」，本旬实空「{xk}」")
         for e in se:
             print(f"  案{n} 神煞：{e}")
+        for e in ax:
+            print(f"  案{n} 终身轴：{e}")
     return total - len(bad), total
 
 
