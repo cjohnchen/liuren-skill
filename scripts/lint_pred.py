@@ -171,6 +171,18 @@ def check_pres(blk):
     return []
 
 
+# 另一读（2026-11-30 立，44 错案回测）：
+# D1 方向读反占错案 40.9%、跨全部十批、从未治好——因为"判据有两面"一直只是认知，不是字段。
+# 铁律 74 把 D3 压到 0 靠的是判词第一行物理写出「凶结构：」，照此给 D1 一个必填字段。
+DUAL = re.compile(r"另一读[*\\s]*[：:]")
+
+
+def check_dual(blk):
+    if not DUAL.search(blk):
+        return ["未写「另一读：」（同结构若往反方向读，依据是什么、为什么否掉）"]
+    return []
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -243,11 +255,12 @@ def lint(path, gate="single", legacy=False):
         lm = [] if legacy else check_limit(blk)
         xg = [] if legacy else check_xiong(blk)
         pr = [] if legacy else check_pres(blk)
-        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr:
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr))
+        du = [] if legacy else check_dual(blk)
+        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du:
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -272,6 +285,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 凶结构：{e}")
         for e in pr:
             print(f"  案{n} 分辨率：{e}")
+        for e in du:
+            print(f"  案{n} 另一读：{e}")
     return total - len(bad), total
 
 
