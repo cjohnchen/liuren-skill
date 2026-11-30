@@ -128,6 +128,20 @@ def check_layer(blk):
     return errs
 
 
+# 主象之后必读「限」（2026-11-30 立，铁律 73）：第九批三错都是只读主象那一句。
+# 113「然…却不能迁」、265「幸卯命克土」、725「末传长生」，三次都停在转折之前。
+LIM = re.compile(r"限[*\s]*[：:]\s*([^\n]*)")
+
+
+def check_limit(blk):
+    m = LIM.search(blk)
+    if not m:
+        return ["未写「限：」行（转折句／年命救／末传反救，无则写「无」）"]
+    if not m.group(1).strip():
+        return ["「限：」行过短，须写出内容或写「无」"]
+    return []
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -181,7 +195,9 @@ def check_kong(blk):
     return bad
 
 
-def lint(path, gate="single"):
+def lint(path, gate="single", legacy=False):
+    # legacy=True：跳过 2026-11-30 之后新增的流程卡口（偏向/层次/限），只查老三样。
+    # 历史 pred 已封存、不回改；复跑旧批时用它，避免「按新规全灭」的假失败。
     req = {"life": REQ_LIFE, "birth": REQ_BIRTH}.get(gate, REQ_SINGLE)
     txt = open(path, encoding="utf-8").read()
     bs = blocks(txt)
@@ -193,13 +209,14 @@ def lint(path, gate="single"):
         ax = check_axes(blk) if gate == "life" else []
         ju = check_ju(blk) if gate in ("single", "life") else []
         sx = check_sex(blk) if gate == "birth" else []
-        bi = check_bias(blk)
-        ly = check_layer(blk)
-        if miss or kb or se or ax or ju or sx or bi or ly:
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly))
+        bi = [] if legacy else check_bias(blk)
+        ly = [] if legacy else check_layer(blk)
+        lm = [] if legacy else check_limit(blk)
+        if miss or kb or se or ax or ju or sx or bi or ly or lm:
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -218,6 +235,8 @@ def lint(path, gate="single"):
             print(f"  案{n} 偏向：{e}")
         for e in ly:
             print(f"  案{n} 层次：{e}")
+        for e in lm:
+            print(f"  案{n} 限：{e}")
     return total - len(bad), total
 
 
@@ -228,5 +247,8 @@ if __name__ == "__main__":
         i = a.index("--gate")
         gate = a[i + 1]
         a = a[:i] + a[i + 2:]
+    legacy = "--legacy" in a
+    if legacy:
+        a = [x for x in a if x != "--legacy"]
     for p in a or ["data/rej12_pred.md"]:
-        lint(p, gate)
+        lint(p, gate, legacy)
