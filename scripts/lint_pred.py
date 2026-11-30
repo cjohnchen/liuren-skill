@@ -9,6 +9,7 @@
 
 流程卡口（2026-11-30 后新增，--legacy 跳过）：
   神煞点名／局／偏向／此刻·终局／限／凶结构／p 分辨率／另一读／合冲
+  次客／易简（条件触发：写了标记才校验）
 
 用法：
   python3 tools/lint_pred.py data/rej12_pred.md
@@ -214,6 +215,46 @@ def check_hh(blk):
     return errs
 
 
+# 次客／易简（2026-11-30 立，用户口述，见 references/18_次客与易简.md）
+# 与 check_hh 不同，这两项是**弱卡口**：写了标记才校验格式，不写不报错。
+# 理由：它们不是每案都走的步骤——次客只在问两人以上时用，易简只在问事极具体时用。
+# 弱卡口的局限：防得了「半截话」，防不了「该用不用」。后者只能靠实战批次测。
+CK = re.compile(r"次客[*\s]*[：:]\s*([^\n]*)")
+YJ = re.compile(r"易简[*\s]*[：:]\s*([^\n]*)")
+
+
+def check_ck(blk):
+    m = CK.search(blk)
+    if not m:  # 未出现不报错——条件触发
+        return []
+    line = m.group(1)
+    errs = []
+    if not re.search(r"干|起课人|提问", line):
+        errs.append("次客行没写「干读谁」——同一课上谁在问，必须交代")
+    if not re.search(r"年命|本命|行年", line):
+        errs.append("次客行没写年命——次客靠年命分人，不写等于没分")
+    segs = [s for s in re.split(r"[｜|；;]", line) if s.strip()]
+    who = re.findall(r"本人|自己|其母|其父|其妻|其夫|其子|其女|他|她|母|父|妻|夫|子|女|兄|弟|友|对方", line)
+    if len(segs) < 2 and len(who) < 2:
+        errs.append("次客行没分列结论——两人各一句，不许合并成一个总体吉凶")
+    return errs
+
+
+def check_yj(blk):
+    m = YJ.search(blk)
+    if not m:
+        return []
+    line = m.group(1)
+    errs = []
+    if "类神" not in line:
+        errs.append("易简行缺类神——问的是什么东西/什么人，不写就无从直看")
+    if not re.search(r"年命|本命|行年", line):
+        errs.append("易简行缺年命——问的是谁，不写就无从直看")
+    if not re.search(r"三传|直看|直读|读作|判为", line):
+        errs.append("易简行没写读法（三传／直读／读作）")
+    return errs
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -288,11 +329,14 @@ def lint(path, gate="single", legacy=False):
         pr = [] if legacy else check_pres(blk)
         du = [] if legacy else check_dual(blk)
         hh = [] if legacy else check_hh(blk)
-        if miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du or hh:
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh))
+        ck = [] if legacy else check_ck(blk)
+        yj = [] if legacy else check_yj(blk)
+        if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
+                or hh or ck or yj):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -321,6 +365,10 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 另一读：{e}")
         for e in hh:
             print(f"  案{n} 合冲：{e}")
+        for e in ck:
+            print(f"  案{n} 次客：{e}")
+        for e in yj:
+            print(f"  案{n} 易简：{e}")
     return total - len(bad), total
 
 
