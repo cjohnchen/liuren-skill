@@ -9,7 +9,7 @@
 
 流程卡口（2026-11-30 后新增，--legacy 跳过）：
   神煞点名／局／偏向／此刻·终局／限／凶结构／p 分辨率／另一读／合冲
-  次客／易简／夹拱（条件触发：写了标记才校验）
+  次客／易简／夹拱（条件触发：写了标记才校验）\n  五宫（干／支／初／中／末，无条件必填）
 
 用法：
   python3 tools/lint_pred.py data/rej12_pred.md
@@ -281,6 +281,31 @@ def check_jg(blk):
     return errs
 
 
+# 五宫（2026-12-01 立，用户口述「宫位是指干、支、三传这五个宫位」）：
+# 干宫／支宫／初宫／中宫／末宫，每案必写五格。库内词频 干上756 支上768 初426 中129 末696——
+# 中传只有末传的 1/5，不是我漏看一两次，是整宫没看。这一段做成字段才卡得住（铁律 86）。
+WG = re.compile(r"宫位[*\s]*[：:]\s*([^\n]*)")
+WG_LABELS = [("干宫", "干", "我"), ("支宫", "支", "彼"),
+             ("初宫", "初", "起"), ("中宫", "中", "变"), ("末宫", "末", "结")]
+
+
+def check_wg(blk):
+    """五宫：干／支／初／中／末各写一句，缺一宫即不合格。
+    用「干宫＝」这种带宫字的标签，避免与「干支＝」「中途」等撞字（合冲、引从两次栽过的坑）。"""
+    m = WG.search(blk)
+    if not m:
+        return ["未写「宫位：」行（干宫／支宫／初宫／中宫／末宫，五宫各一句）"]
+    line = m.group(1)
+    errs = []
+    for lab, short, role in WG_LABELS:
+        mm = re.search(lab + r"\s*[＝=：:]\s*([^｜|]*)", line)
+        if not mm:
+            errs.append(f"宫位行缺「{short}宫＝」（{role}）")
+        elif not mm.group(1).strip().strip("＿_ "):
+            errs.append(f"宫位行「{short}宫」没写内容（写「无」也要写）")
+    return errs
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -358,12 +383,13 @@ def lint(path, gate="single", legacy=False):
         ck = [] if legacy else check_ck(blk)
         yj = [] if legacy else check_yj(blk)
         jg = [] if legacy else check_jg(blk)
+        wg = [] if legacy else check_wg(blk)
         if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
-                or hh or ck or yj or jg):
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg))
+                or hh or ck or yj or jg or wg):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -398,6 +424,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 易简：{e}")
         for e in jg:
             print(f"  案{n} 夹拱：{e}")
+        for e in wg:
+            print(f"  案{n} 五宫：{e}")
     return total - len(bad), total
 
 
