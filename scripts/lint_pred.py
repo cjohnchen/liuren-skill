@@ -9,7 +9,7 @@
 
 流程卡口（2026-11-30 后新增，--legacy 跳过）：
   神煞点名／局／偏向／此刻·终局／限／凶结构／p 分辨率／另一读／合冲
-  次客／易简（条件触发：写了标记才校验）
+  次客／易简／夹拱（条件触发：写了标记才校验）
 
 用法：
   python3 tools/lint_pred.py data/rej12_pred.md
@@ -255,6 +255,32 @@ def check_yj(blk):
     return errs
 
 
+# 夹拱（2026-11-30 立，见 references/21_夹拱.md）——弱卡口，条件触发。
+# 为什么不是无条件必填：引从／夹定不是每案都有，多数盘没有，硬要求会逼出「无」的空话。
+JG = re.compile(r"夹拱[*\s]*[：:]\s*([^\n]*)")
+JG_NO_YC = re.compile(r"无引从|引从\s*[＝=：:]?\s*无")
+JG_NO_JD = re.compile(r"无夹定|夹定\s*[＝=：:]?\s*无")
+
+
+def check_jg(blk):
+    m = JG.search(blk)
+    if not m:
+        return []
+    line = m.group(1)
+    errs = []
+    if "引从" in line and not JG_NO_YC.search(line):
+        if not re.search(r"引\s*[＝=：:]|（引）|\(引\)", line):
+            errs.append("引从没写清「引」是哪一支")
+        # 坑：字段名「引从」自带「从」字，「从＝」会匹配到「引从＝」，缺「从」也照过。
+        # 与 check_hh 同型（字段名含关键字）。必须用负向后顾排除「引从＝」。
+        if not re.search(r"(?<!引)从\s*[＝=：:]|（从）|\(从\)", line):
+            errs.append("引从没写清「从」是哪一支")
+    if "夹定" in line and not JG_NO_JD.search(line):
+        if "虚" not in line:
+            errs.append("夹定没写「虚的那一格是什么」（缺什么就看虚位）")
+    return errs
+
+
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
 # 603 原文答「血症＋寿不永」，我按旧模板只答职业（无官、靠同辈）——空着的轴就是没看的轴。
 AX5 = ["身", "寿", "业", "家口", "父母"]
@@ -331,12 +357,13 @@ def lint(path, gate="single", legacy=False):
         hh = [] if legacy else check_hh(blk)
         ck = [] if legacy else check_ck(blk)
         yj = [] if legacy else check_yj(blk)
+        jg = [] if legacy else check_jg(blk)
         if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
-                or hh or ck or yj):
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj))
+                or hh or ck or yj or jg):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -369,6 +396,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 次客：{e}")
         for e in yj:
             print(f"  案{n} 易简：{e}")
+        for e in jg:
+            print(f"  案{n} 夹拱：{e}")
     return total - len(bad), total
 
 
