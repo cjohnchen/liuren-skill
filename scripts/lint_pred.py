@@ -64,7 +64,7 @@ def check_shen(blk):
     # 「用过」两条路：判词正文引用了神名，或点名行内直接写了处置（用／改轴／存疑）。
     # 放宽原因（2026-11-30）：真实预测常把处置写在行内（「胎神＝酉（用：妻孕）」），
     # 只要求正文再提一次会误报。
-    handled = re.search(r"(?<![不])用|改轴|存疑|不报", m.group(1))
+    handled = re.search(r"不用|(?<![不])用|改轴|存疑|不报", m.group(1))  # 「不用」是四选一里的正式处置，不能漏
     if not any(s in rest for s in SHEN3) and not handled:
         errs.append("三样点了但既无处置、判词里也没用（抄了不用）")
     return errs
@@ -94,6 +94,38 @@ def check_sex(blk):
         if abs(v - 0.5) > 1e-9:
             return ["男女概率写成 %s——本门硬句：男女＝报 0.5，无例外" % m.group(1)]
     return []
+
+
+# 偏向声明（2026-11-30 立，铁律 71）：每案 p 之前须有一行「偏向：…」。
+# 第七批五错四因是取值偏好——不是没看见，是看见了往好处读。卡口拦不住偏向，
+# 只能拦"根本没写"。写了偏向，偏好的方向就先摆在台面上。
+BIAS = re.compile(r"偏向[*\s]*[：:]\s*([^\n]*)")
+BIAS_OK = ("好处", "坏处", "不偏")
+
+
+def check_bias(blk):
+    m = BIAS.search(blk)
+    if not m:
+        return ["未写「偏向：」行（往好处偏／往坏处偏／不偏，须写理由）"]
+    if not any(k in m.group(1) for k in BIAS_OK):
+        return ["偏向行看不出方向（须含「往好处／往坏处／不偏」之一）"]
+    return []
+
+
+# 此刻／终局分列（2026-11-30 立，铁律 72）：第八批四错全是"把此刻当终局"。
+# 空、墓、网、阻、马未动——都是过程位；二值只能按终局落。
+LAY = re.compile(r"(此刻|終局|终局)[*\s]*[：:]([^\n]*)")
+
+
+def check_layer(blk):
+    errs = []
+    now = re.search(r"此刻[*\s]*[：:]\s*([^\n]*)", blk)
+    end = re.search(r"终局[*\s]*[：:]\s*([^\n]*)", blk)
+    if not now:
+        errs.append("未写「此刻：」行（空/墓/网/阻/马未动属过程位）")
+    if not end:
+        errs.append("未写「终局：」行（二值只能按终局落）")
+    return errs
 
 
 # 终身门四轴（2026-11-30 立，603 判反后）：身／寿／业／家口逐轴表态。
@@ -161,11 +193,13 @@ def lint(path, gate="single"):
         ax = check_axes(blk) if gate == "life" else []
         ju = check_ju(blk) if gate in ("single", "life") else []
         sx = check_sex(blk) if gate == "birth" else []
-        if miss or kb or se or ax or ju or sx:
-            bad.append((n, miss, kb, se, ax, ju, sx))
+        bi = check_bias(blk)
+        ly = check_layer(blk)
+        if miss or kb or se or ax or ju or sx or bi or ly:
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -180,6 +214,10 @@ def lint(path, gate="single"):
             print(f"  案{n} 局：{e}")
         for e in sx:
             print(f"  案{n} 男女：{e}")
+        for e in bi:
+            print(f"  案{n} 偏向：{e}")
+        for e in ly:
+            print(f"  案{n} 层次：{e}")
     return total - len(bad), total
 
 
