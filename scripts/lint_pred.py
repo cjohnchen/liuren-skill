@@ -246,12 +246,18 @@ def check_yj(blk):
         return []
     line = m.group(1)
     errs = []
-    if "类神" not in line:
-        errs.append("易简行缺类神——问的是什么东西/什么人，不写就无从直看")
+    # 类神／年命仍要求都交代，但允许明写「无」——易简是两点直看：一点发传，另一点作校验。
+    if "类神" not in line and not re.search(r"(类神)\s*[＝=：:]?\s*无", line):
+        errs.append("易简行缺类神——问的是什么东西/什么人，不写就无从直看（确无类神须明写「类神＝无」）")
     if not re.search(r"年命|本命|行年", line):
-        errs.append("易简行缺年命——问的是谁，不写就无从直看")
-    if not re.search(r"三传|直看|直读|读作|判为", line):
-        errs.append("易简行没写读法（三传／直读／读作）")
+        errs.append("易简行缺年命——问的是谁，不写就无从直看（不问人须明写「年命＝无」）")
+    # 发用一栏是易简唯一已定的环节（2026-12-01 口述：以类神或年命发出三传），必须点明从谁发。
+    if not re.search(r"发用\s*[＝=]", line):
+        errs.append("易简行没写发用＝（从类神发还是从年命发）——已定的那一环不写，等于退回到未定")
+    elif not re.search(r"发用\s*[＝=]\s*[^｜|；;]{0,6}?(类神|年命|本命|行年)", line):
+        errs.append("易简行写了发用却没点明从类神发还是从年命发——只给一个地支，看不出起点")
+    if not re.search(r"三传|初传|直看|直读|读作|判为", line):
+        errs.append("易简行没写读法（初传／三传／直读／读作）")
     return errs
 
 
