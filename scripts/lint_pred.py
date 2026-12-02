@@ -357,6 +357,41 @@ def check_ln(blk):
     return errs
 
 
+
+# 生死题（2026-12-02 乙未日课判反后立，24 篇）：判死须过三门槛
+SS = re.compile(r"生死[*\s]*[：:]\s*([^\n]*)")
+SS_DEATH = re.compile(r"难回|不治|必死|准备后事|窗口已闭|无可救|回天无力|断死|主死|判死")
+SS_NEG = re.compile(r"[^。；\n｜|]*(不许|不得|不足以|不判|不作|禁|勿|莫|不可|不能|不要|非)[^。；\n｜|]*")
+SS_WEAK = re.compile(r"门槛\s*[＝=]\s*(不足|无|仅\s*C|C\s*级)")
+
+
+def check_ss(blk):
+    m = SS.search(blk)
+    if not m:
+        return []
+    line = m.group(1)
+    errs = []
+    if not re.search(r"门槛\s*[＝=]", line):
+        errs.append("生死行没写「门槛＝」——判死须过三门槛（A级或硬线／题面／反方），不写等于没验（24 篇）")
+    if not re.search(r"判\s*[＝=]", line):
+        errs.append("生死行没写「判＝」")
+    probe = re.sub(r"^.*另一读.*$", "", blk, flags=re.M)
+    probe = SS_NEG.sub("", probe)
+    death = bool(SS_DEATH.search(probe))
+    if SS_WEAK.search(line):
+        if death:
+            errs.append("门槛＝不足（只有 C 级）却仍判死——第 38 条：C 级只许作提醒，不许单独判死判活；"
+                        "把概率压低不算守规（0.62 仍是判死）。改判「关口」并报过关之日（24 篇三节）")
+    elif death:
+        for k, msg in (("题面", "判死缺「题面＝」（须写病危型原词：能否撑过／昏迷／已抢救／几时去世）"),
+                       ("反方", "判死缺「反方＝」（近病逢空／药爻带生气／活眼／铸印生气／墓在病位，逐条驳并引原句）")):
+            if k not in line:
+                errs.append(msg)
+    if death and re.search(r"近病|当日|急症|自尽|服毒|新发", blk) and "近病逢空" not in blk:
+        errs.append("近病（新发／当日事）判死，却未驳「近病逢空不死」（529 婴儿救回）——"
+                    "近病空读不死，不读救神无着（02 病门第四问）")
+    return errs
+
 # 五宫（2026-12-01 立，用户口述「宫位是指干、支、三传这五个宫位」）：
 # 干宫／支宫／初宫／中宫／末宫，每案必写五格。库内词频 干上756 支上768 初426 中129 末696——
 # 中传只有末传的 1/5，不是我漏看一两次，是整宫没看。这一段做成字段才卡得住（铁律 86）。
@@ -462,12 +497,13 @@ def lint(path, gate="single", legacy=False):
         wg = [] if legacy else check_wg(blk)
         ky = [] if legacy else check_ky(blk)
         ln = [] if legacy else check_ln(blk)
+        ss = [] if legacy else check_ss(blk)
         if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
-                or hh or ck or yj or jg or wg or ky or ln):
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln))
+                or hh or ck or yj or jg or wg or ky or ln or ss):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -508,6 +544,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 课眼：{e}")
         for e in ln:
             print(f"  案{n} 罗网财：{e}")
+        for e in ss:
+            print(f"  案{n} 生死：{e}")
     return total - len(bad), total
 
 
