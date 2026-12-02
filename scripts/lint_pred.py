@@ -283,8 +283,11 @@ def check_jg(blk):
         if not re.search(r"(?<!引)从\s*[＝=：:]|（从）|\(从\)", line):
             errs.append("引从没写清「从」是哪一支")
     if "夹定" in line and not JG_NO_JD.search(line):
-        if "虚" not in line:
-            errs.append("夹定没写「虚的那一格是什么」（缺什么就看虚位）")
+        # 夹定分两型（21 篇）：①连串型（三支以上连成串、串内居中者被夹）不问虚格；
+        # ②夹定虚一格（两位夹住一位、缺什么）必须写虚。旧规则一律要「虚」，把连串型误判。
+        if "虚" not in line and not re.search(r"连串|一串|串内", line):
+            errs.append("夹定没写「虚的那一格是什么」（缺什么就看虚位）；"
+                        "若为连串型夹定（三支以上连成串），请写明「连串」二字，免与夹定虚格混同")
     return errs
 
 

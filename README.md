@@ -42,7 +42,7 @@ ln -s /path/to/liuren-skill ~/.claude/skills/liuren-duanke
 liuren-duanke/
 ├── SKILL.md            ← 入口，客户端靠 frontmatter 的 name/description 识别
 ├── README.md
-├── references/         ← 十三份判据文档，按需读
+├── references/         ← 十四份判据文档，按需读
 └── scripts/            ← 起盘、核盘、课名、命、自查
 ```
 
@@ -94,6 +94,7 @@ python3 keming_name.py 乙亥 丑 辰
 | `references/20_宫位.md` | 五宫骨架（干／支／初／中／末）＋全库结构基线（2639 案） |
 | `references/21_夹拱.md` | 九种夹＋拱；禁用 8 条；字段 `夹拱：` |
 | `references/22_课眼.md` | 课眼四要件（结构／事／关键点／吉凶＋趋避）；四处主判据；活眼标本 |
+| `references/23_财课罗网.md` | 财课三条件（罗网未破＋干休囚死＋末传归墓）＝全失，禁「能回一部分」；只判财不判人 |
 | `scripts/form.py` | 起盘主程序（三传、四课、天将、旬空、类神、神煞、禄马、年命、课名） |
 | `scripts/shensha.py` | **神煞总表**（2026-11-29 新增）：日干／三合五路／月建／年支／旬／固定 六层起例，库内 547 条断言验过 93% |
 | `scripts/engine.py` `blind.py` `nianming.py` | 排盘内核、天将贵人、年命 |
