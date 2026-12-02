@@ -9,7 +9,7 @@
 
 流程卡口（2026-11-30 后新增，--legacy 跳过）：
   神煞点名／局／偏向／此刻·终局／限／凶结构／p 分辨率／另一读／合冲
-  次客／易简／夹拱／课眼（条件触发：写了标记才校验）
+  次客／易简／夹拱／课眼／罗网财（条件触发：写了标记才校验）
   五宫（干／支／初／中／末，无条件必填）
 
 用法：
@@ -312,6 +312,48 @@ def check_ky(blk):
     return errs
 
 
+# 罗网财（2026-12-02 立，丁未课判反）：
+# 三条件合取——罗网未破 ＋ 干休囚死 ＋ 末传归墓——只许判「守不住、全失」。
+# 这是本库第一条「禁措辞」卡口：条件齐时，块内出现骑墙词即报错，不管格式写得多齐。
+# 起因：我引了 450「身弱财旺如何能担负」，转头判「能回七成」，实际一分未回。
+LN = re.compile(r"罗网财[*\s]*[：:]\s*([^\n]*)")
+LN_SNEAK = re.compile(r"能回|拿回|追回|挽回|要回|讨回|退回|一部分|部分|大半|七成|六成|八成|非全额|不全额")
+LN_BAN = re.compile(r"[^。；\n｜|]*(不许|不得|禁|勿|莫|不可|不能|不要)[^。；\n｜|]*")
+
+
+def check_ln(blk):
+    m = LN.search(blk)
+    if not m:
+        return []
+    line = m.group(1)
+    errs = []
+    if not re.search(r"罗网\s*[＝=]\s*(未破|破)", line):
+        errs.append("罗网财行没写「罗网＝破／未破」——不答破不破，等于没查门")
+    if not re.search(r"身\s*[＝=]", line):
+        errs.append("罗网财行没写「身＝」——干旺还是干衰，是担不担得起的分界")
+    if not re.search(r"末\s*[＝=]", line):
+        errs.append("罗网财行没写「末＝」——末传入不入墓，定「到此为止」还是「还有下文」")
+    if not re.search(r"判\s*[＝=]", line):
+        errs.append("罗网财行没写「判＝」")
+    _unbroken = bool(re.search(r"罗网\s*[＝=]\s*未破", line))
+    _weak = bool(re.search(r"身\s*[＝=][^｜|\n]*?(休|囚|死)", line))
+    _tomb = bool(re.search(r"末\s*[＝=][^｜|\n]*?(归墓|入墓|墓)", line))
+    if _unbroken and _weak and _tomb:
+        # 只看"骑墙词"，不因"别处写了全失"而豁免——否则字段写全失、正文偷给七成，照样漏检。
+        # 三类句子先剔除，避免把"假设句／禁令句"当成"主张句"：
+        #   ① 另一读行（本身就是反面对照，必然含反面结论）
+        #   ② 「若…则…」假设句
+        #   ③ 「不许给部分／禁给部分」禁令句
+        probe = re.sub(r"^.*另一读.*$", "", blk, flags=re.M)
+        probe = re.sub(r"若[^。；\n]{0,40}?(则|即|便|就)[^。；\n]*", "", probe)
+        probe = LN_BAN.sub("", probe)
+        if LN_SNEAK.search(probe):
+            errs.append("三条件齐（未破＋干衰＋末墓）仍出现「能回／一部分／七成」——"
+                        "这一课结构上没有「部分」：财旺是负担（450）、成局是一锅端（432）、"
+                        "支旺干休优先（264）。只许判「守不住、全失」（23 篇）")
+    return errs
+
+
 # 五宫（2026-12-01 立，用户口述「宫位是指干、支、三传这五个宫位」）：
 # 干宫／支宫／初宫／中宫／末宫，每案必写五格。库内词频 干上756 支上768 初426 中129 末696——
 # 中传只有末传的 1/5，不是我漏看一两次，是整宫没看。这一段做成字段才卡得住（铁律 86）。
@@ -416,12 +458,13 @@ def lint(path, gate="single", legacy=False):
         jg = [] if legacy else check_jg(blk)
         wg = [] if legacy else check_wg(blk)
         ky = [] if legacy else check_ky(blk)
+        ln = [] if legacy else check_ln(blk)
         if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
-                or hh or ck or yj or jg or wg or ky):
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky))
+                or hh or ck or yj or jg or wg or ky or ln):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -460,6 +503,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 五宫：{e}")
         for e in ky:
             print(f"  案{n} 课眼：{e}")
+        for e in ln:
+            print(f"  案{n} 罗网财：{e}")
     return total - len(bad), total
 
 
