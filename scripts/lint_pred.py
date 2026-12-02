@@ -371,6 +371,9 @@ def check_ss(blk):
         return []
     line = m.group(1)
     errs = []
+    if not re.search(r"命题\s*[＝=]\s*(忧疑|求成)", line):
+        errs.append("生死行没写「命题＝忧疑／求成」——命题不定，全盘空亡可能全读反"
+                    "（乙未课五条俱过关却判「难回」，24 篇四节第 1 步）")
     if not re.search(r"门槛\s*[＝=]", line):
         errs.append("生死行没写「门槛＝」——判死须过三门槛（A级或硬线／题面／反方），不写等于没验（24 篇）")
     if not re.search(r"判\s*[＝=]", line):
