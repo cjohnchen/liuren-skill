@@ -459,6 +459,68 @@ def xunkong_of(blk):
 KONG_CLAIM = re.compile(r"(?:发用|初传|中传|末传)\s*([子丑寅卯辰巳午未申酉戌亥])\s*空")
 
 
+# ---- 断法总纲三行（2026-12-03 立，27 篇落地）------------------------------
+# 为什么立：21 案判反 9 起，5 起（56%）错在「人是谁」没定对，4 起错在「这个象
+# 在这门里取哪一面」。这两条都是 27 篇的定位与取舍，原来只是口径，判时看不见。
+# 现在不查「判得对不对」，只查「这三行写没写、填没填、有没有留占位」——
+# 可报错的那部分，才是能落地的部分。
+DW_DEF = re.compile(r"^[^\n]{0,6}定位\*{0,2}\s*[：:]", re.M)
+DW_GQ = re.compile(r"^[^\n]{0,6}关窍\*{0,2}\s*[：:]", re.M)
+DW_QS = re.compile(r"^[^\n]{0,6}取舍\*{0,2}\s*[：:]", re.M)
+DW_EMPTY = re.compile(r"[＿_]{2,}|\?\?|待定|未定|TBD|xxx", re.I)
+FA7 = ("干支", "课传", "类象", "宗门", "位次", "理气", "年命")
+LIUQIN = re.compile(r"占(母|父|妻|夫|子|女|兄|弟|姐|妹|祖母|祖父|岳母|岳父|甥|侄)")
+
+
+def _dw_line(blk, rx):
+    m = rx.search(blk)
+    if not m:
+        return ""
+    j = blk.find("\n", m.end())
+    return blk[m.end(): j if j > 0 else len(blk)].strip()
+
+
+def check_dw(blk):
+    m1, m2, m3 = DW_DEF.search(blk), DW_GQ.search(blk), DW_QS.search(blk)
+    # 0 行＝老判词；只 1 行（多为 bisai8 那种「定位：干＝…支＝…」）也是老写法，一并豁免。
+    # 2 行以上才算启用新格式，三行必须齐——这样不回改旧案，又不会让半截写法漏过去。
+    if sum(bool(x) for x in (m1, m2, m3)) <= 1:
+        return []
+    bad = []
+    if not m1:
+        bad.append("缺「定位：」行——甲＝谁、乙＝谁没写")
+    if not m2:
+        bad.append("缺「关窍：」行——本门必须先定的那个字没写")
+    if not m3:
+        bad.append("缺「取舍：」行——取哪面、舍哪面、因什么，没写")
+    pos, gq, qs = _dw_line(blk, DW_DEF), _dw_line(blk, DW_GQ), _dw_line(blk, DW_QS)
+    if pos:
+        if not re.search(r"甲\s*[＝=]|干\s*[＝=]", pos):
+            bad.append("定位行没有「甲＝」（或旧写法「干＝」）——不算定位")
+        if not re.search(r"乙\s*[＝=]|支\s*[＝=]|独问|单人|只一人|无乙", pos):
+            bad.append("定位行没有「乙＝」；独问一人也要明写「独问一人，无乙」——两人以上不定位必栽")
+        if not (any(f in pos for f in FA7) or re.search(r"干\s*[＝=]|支\s*[＝=]|干为主|支为客", pos)):
+            bad.append("定位行未写七法之一（干支／课传／类象／宗门／位次／理气／年命）——没写法＝没定位")
+        if DW_EMPTY.search(pos):
+            bad.append("定位行还留着占位符没填")
+    if gq:
+        if not re.search(r"[＝=]", gq):
+            bad.append("关窍行没有「＝」，只写了门名")
+        if DW_EMPTY.search(gq):
+            bad.append("关窍行还留着占位符没填")
+    if qs:
+        if not re.search(r"因|依据|凭|据", qs):
+            bad.append("取舍行没有「因…」——只取舍不写因＝自造判据")
+        if DW_EMPTY.search(qs):
+            bad.append("取舍行还留着占位符没填")
+    # 占六亲时乙不能空：占他人必有两方（我＋他）。甲＝日干是正常的（甲是问者），
+    # 错的是把甲当病人——那不是脚本能判的，脚本只能逼出「乙是谁」这一句。
+    # 原写法「占六亲却甲＝日干」会误伤（案12 正确写法也是甲＝日干），已撤。
+    if LIUQIN.search(blk) and pos and re.search(r"乙\s*[＝=]\s*(无|独问|单人|只一人|/|—|－)", pos):
+        bad.append("题面占六亲，乙却写「无」——占他人必有两方（我＋他），乙不能空（案12／#233）")
+    return bad
+
+
 def check_kong(blk):
     """旬空自洽：pred 说「末传卯空」，卯就得真在这旬的空亡里。
     lint 原来只查'有没有写空亡'，不查'空得对不对'——本批案4 就是这样漏过去的。"""
@@ -480,6 +542,7 @@ def lint(path, gate="single", legacy=False):
     txt = open(path, encoding="utf-8").read()
     bs = blocks(txt)
     bad = []
+    dw_on = bool(DW_GQ.search(txt) or DW_QS.search(txt))   # 有关窍/取舍行＝用了新三行格式 → 每案都要齐
     for n, blk in bs.items():
         miss = [(k, why) for k, pat, why in req if not re.search(pat, blk)]
         kb = check_kong(blk)
@@ -501,12 +564,15 @@ def lint(path, gate="single", legacy=False):
         ky = [] if legacy else check_ky(blk)
         ln = [] if legacy else check_ln(blk)
         ss = [] if legacy else check_ss(blk)
+        dw = check_dw(blk)
+        if dw_on and not DW_DEF.search(blk):
+            dw = dw + ["本文件已启用三行格式，本案却整段没写——不许挑着写"]
         if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
-                or hh or ck or yj or jg or wg or ky or ln or ss):
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss))
+                or hh or ck or yj or jg or wg or ky or ln or ss or dw):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss, dw))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss, dw in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -549,6 +615,8 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 罗网财：{e}")
         for e in ss:
             print(f"  案{n} 生死：{e}")
+        for e in dw:
+            print(f"  案{n} 总纲：{e}")
     return total - len(bad), total
 
 
