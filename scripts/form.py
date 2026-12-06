@@ -628,13 +628,13 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
             _gm = [n for n in _ks if n in _KT_GATE]
             _tag = []
             if _yi:
-                _tag.append("义不变:" + "·".join(_yi))
+                _tag.append("结构义:" + "·".join(_yi))
             if _gm:
                 _tag.append("义随门:" + "·".join(_gm))
-            L.append("**课体**：" + "·".join(_ks) + "（强课体｜" + "；".join(_tag) + "），"
-                     + "判词第一行写「课体＝＿｜本门第一读＝＿」；压结构不压吉凶"
-                     + ("，义随门者先定门义（铸印：官＝迁转、病＝棺椁）" if _gm else "")
-                     + ("；盘面常见、原文常不作课体：" + "·".join(_common) + "，接不上本门读法写「未用」" if _common else "")
+            L.append("**课体**：" + "·".join(_ks) + "（强课体候选｜" + "；".join(_tag) + "）"
+                     + "——须原文点名或接本门第一读才算读，否则写「课体＝X（未用）」；压结构不压吉凶"
+                     + ("；义随门者先定门义（铸印：官＝迁转、病＝棺椁）" if _gm else "")
+                     + ("；盘面常见、原文多不作课体：" + "·".join(_common) if _common else "")
                      + ("；弱提示：" + "·".join(_kw) if _kw else ""))
         elif _kw:
             L.append("**课体**：无强课体（弱提示：" + "·".join(_kw) + "——只作提示，不压用神；判词写「课体＝无」）")
