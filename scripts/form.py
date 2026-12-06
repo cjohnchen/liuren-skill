@@ -611,6 +611,21 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
             L.append(f"**课名**：{_cn}（取传法：{_m}）：" + "；".join(_parts))
         else:
             L.append(f"**课名**：无专名（取传法：{_m}，按课体读）")
+        # 课体行（2026-12-06，166 检验）：专名课体与取传法分列。全库 68% 无专名课体，
+        # 故判词「课体行」改为「有则写、无则写无」，此处给出一行明确的「有／无」。
+        _kt = KN.keti(day, jiang, shi)
+        # 强课体＝可压用神；弱提示＝格／象，只作提示（六仪在均匀盘里占 33%，不能当课体压用神）
+        _KT_STRONG = {"伏吟", "返吟", "八专", "昴星", "极阴", "独足", "顾祖", "出户",
+                      "周遍", "闭口", "铸印", "登三天", "上门乱首", "天网"}
+        _ks = [n for n, _ in _kt if n in _KT_STRONG]
+        _kw = [n for n, _ in _kt if n not in _KT_STRONG]
+        if _ks:
+            L.append("**课体**：" + "·".join(_ks) + "（强课体——判词第一行写「课体＝＿｜本门第一读＝＿」，可压用神）"
+                     + ("；弱提示：" + "·".join(_kw) if _kw else ""))
+        elif _kw:
+            L.append("**课体**：无强课体（弱提示：" + "·".join(_kw) + "——只作提示，不压用神；判词写「课体＝无」）")
+        else:
+            L.append(f"**课体**：无专名课体（取传法 {_m} 不是课体，判词写「课体＝无」即可）")
     except Exception as e:
         L.append(f"**课名**：计算失败 {e}")
     # 集应钤查书（2026-11-28）：本书 720 课目录，排盘后直接落到页码
