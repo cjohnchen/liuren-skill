@@ -33,6 +33,14 @@ def cases():
         p = os.environ.get("LIUREN_CASES") or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "..", "data", "shenyan_cases.json")
         if not os.path.exists(p):
+            # 回退到随包分发的检索库（字段名不同：text／id）
+            alt = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "sy_601.json")
+            if os.path.exists(alt):
+                _CASES = {}
+                for c in json.load(open(alt, encoding="utf-8")):
+                    no = c["id"].split(":")[-1]
+                    _CASES[no] = dict(c, no=no, raw=c.get("text", ""))
+                return _CASES
             sys.exit("未找到案例数据集：%s\n"
                      "批量起盘需 data/shenyan_cases.json（或用环境变量 LIUREN_CASES 指向它）；\n"
                      "手上只有日／将／时，请改用：python3 form.py <日柱> <月将> <时支> <门> --jian <月建>"

@@ -42,8 +42,9 @@ ln -s /path/to/liuren-skill ~/.claude/skills/liuren-duanke
 liuren-duanke/
 ├── SKILL.md            ← 入口，客户端靠 frontmatter 的 name/description 识别
 ├── README.md
-├── references/         ← 十五份判据文档，按需读
-└── scripts/            ← 起盘、核盘、课名、命、自查
+├── references/         ← 判据文档，按需读（31＝案例库用法）
+├── data/               ← 案例原文库：壬占汇选 821 ＋ 神言易 601
+└── scripts/            ← 起盘、核盘、课名、命、自查、案例检索
 ```
 
 ## 二、依赖
@@ -103,13 +104,18 @@ python3 keming_name.py 乙亥 丑 辰
 | `scripts/batch_form.py` | 按 keys.json 整批起盘（需案例集，见下） |
 | `scripts/keming_name.py` `lint_pred.py` | 课名、预测自检 |
 | `scripts/jyq_ke_index.json` | 《集应钤》720 课目录索引（起盘后自动查书页） |
+| `scripts/case_search.py` | **案例检索**：按门／日柱／将时／课体／关键词查 1422 案原文（`data/`） |
+| `references/31_案例库.md` | 案例库用法与引用规矩：只作旁证、不压判据、引必原句带 id |
 
 ## 六、包里没有的（有意为之）
 
 | 缺的 | 影响 | 补法 |
 |---|---|---|
-| 案例语料 `data/shenyan_cases.json`、`raw/` | `batch_form.py` 按案号批量、`pan_check.py` 全库统计不可用 | 单课起盘与核盘不受影响；要跑批量，用 `LIUREN_CASES=/path/to/shenyan_cases.json` 指过去 |
+| 原始语料 `raw/`（docx／网页原件） | 不能回查原文排版与图片 | 不影响判课；需要时用 `LIUREN_CASES=/path/to/shenyan_cases.json` 指回原工作区 |
 | 盲测管道 `blind/`（gate、seal、mk_pack、counterfactual、calib） | 不能做封存式盲测与 Brier 计分 | 断课不需要它；`04_盲测规程.md` 讲的是方法，工具另行准备 |
+
+**案例检索库已随包分发**：`data/sy_601.json`（神言易 601）、`data/rzhx_821.json`（壬占汇选 821），
+`scripts/case_search.py` 直接检索；`batch_form.py` 找不到 `shenyan_cases.json` 时自动回退到 `sy_601.json`。
 
 这两块是原工作区的评测设施，与断课本身解耦；`SKILL.md` 正文里提到 `blind/`、`data/`、`raw/`
 的地方都是**溯源记录**（某条判据出自哪一批、哪个脚本），不是运行依赖，读到时不必去找文件。
