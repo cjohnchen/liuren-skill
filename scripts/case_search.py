@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""案例库检索：壬占汇选 821 案 + 神言易 601 案（共 1422 案）
+"""案例库检索：邵案 342 案 + 神言易 601 案 + 壬占汇选 821 案（共 1764 案）
 
 搜索是旁证，不是判据。案例只能用来「看古人遇到同样结构怎么读」，
 不许拿它压本门判据，也不许把案例里的断语当成本课结论。
@@ -13,24 +13,31 @@
   python3 scripts/case_search.py --day 己亥 --jiang 午 --shi 寅
   python3 scripts/case_search.py --q 肺癌
   python3 scripts/case_search.py --book 指南 --limit 10
-  python3 scripts/case_search.py --id sy:A:700          # 出全文
+  python3 scripts/case_search.py --id shao:12 / sy:A:700 / hz:12   # 出全文
   python3 scripts/case_search.py --random --gate 财 --limit 3
   python3 scripts/case_search.py --gate 病 --json       # 机器可读
 
 字段
-  id        神言易 sy:<稿>:<号>｜汇选 hz:<号>
-  gate      门（神言易才有：病/婚/宅/失/行/来意/财/试/官/讼/胎/比赛/天时/其他）
+  id        邵案 shao:<号>｜神言易 sy:<稿>:<号>｜汇选 hz:<号>
+  gate      门（病/婚/宅/失/行/来意/财/试/官/讼/胎/天时/其他…）
   day       日柱（甲午日）
   jiangshi  将时（午将申时）
-  keti      课体（涉害/顾祖…）
-  verdict   结局（吉/凶/?，神言易人工标注）
+  keti      课体（邵案原文点名＋神言易标注）
+  keti_tool 工具枚举命中的课体（只是候选，原文没点名不算读）
+  verdict   结局：邵案「成/凶/?」（成＝所问之事成，非吉）｜神言易「吉/凶/?」
   seg       验案结局原文（神言易）
   text      盘＋原文断语（全文，--id 才出）
+
+三库口径
+  邵案 342＝1018 条按案指纹去重后的唯一案（原书 1326 条、跨书重出 676 条）
+  神言易 601、汇选 821 原样；三库有重叠，统计须按唯一课去重，不按条数
 """
-import argparse, json, os, random, sys
+import argparse, json, os, random, re, sys
+from collections import Counter
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
-FILES = {"hz": "rzhx_821.json", "sy": "sy_601.json"}
+FILES = {"shao": "shao_342.json", "sy": "sy_601.json", "hz": "rzhx_821.json"}
+TAGS = {"shao": "邵案", "sy": "神言易", "hz": "汇选"}
 
 
 def load():
@@ -45,52 +52,73 @@ def load():
     return rows
 
 
+def split_js(s):
+    """「午将申时」→ ('午','申')"""
+    m = re.search(r"([子丑寅卯辰巳午未申酉戌亥])\s*将\s*([子丑寅卯辰巳午未申酉戌亥])\s*时", s or "")
+    return (m.group(1), m.group(2)) if m else ("", "")
+
+
 def norm(x):
     """统一成一套键，便于过滤与打印"""
     tag = x.get("src_tag")
-    if tag == "sy":
+    if tag == "shao":
+        j, s = x.get("jiang", ""), x.get("shi", "")
+        g = x.get("gate", "")
+        if g == "胎产":
+            g = "胎"
         return {
-            "id": x["id"], "tag": "神言易", "gate": x.get("gate", ""),
-            "day": x.get("day", ""), "jiangshi": f'{x.get("jiang","")}将{x.get("shi","")}时',
-            "keti": x.get("keti", ""), "q": x.get("q", ""),
-            "book": x.get("sizhu", ""), "who": "", "obj": "",
-            "verdict": x.get("verdict", "?"), "seg": x.get("seg", ""),
+            "id": x["id"], "tag": TAGS[tag], "gate": g,
+            "day": x.get("day", ""), "jiang": j, "shi": s,
+            "jiangshi": f"{j}将{s}时" if j and s else "",
+            "keti": x.get("keti", ""), "keti_tool": x.get("keti_tool", ""),
+            "q": x.get("q", ""), "book": x.get("book", ""), "who": "",
+            "verdict": x.get("verdict", "?"), "seg": "",
+            "kind": x.get("kind", ""),
             "text": x.get("text", ""),
         }
+    if tag == "sy":
+        j, s = x.get("jiang", ""), x.get("shi", "")
+        return {
+            "id": x["id"], "tag": TAGS[tag], "gate": x.get("gate", ""),
+            "day": x.get("day", ""), "jiang": j, "shi": s,
+            "jiangshi": f"{j}将{s}时" if j and s else "",
+            "keti": x.get("keti", ""), "keti_tool": "",
+            "q": x.get("q", ""), "book": x.get("sizhu", ""), "who": "",
+            "verdict": x.get("verdict", "?"), "seg": x.get("seg", ""),
+            "kind": "",
+            "text": x.get("text", ""),
+        }
+    j, s = split_js(x.get("jiangshi", ""))
     return {
-        "id": x["id"], "tag": "汇选", "gate": x.get("obj", ""),
-        "day": x.get("day", ""), "jiangshi": x.get("jiangshi", ""),
-        "keti": "", "q": x.get("head", ""),
-        "book": x.get("book", ""), "who": x.get("who", ""), "obj": x.get("obj", ""),
-        "verdict": "", "seg": "", "text": x.get("text", ""),
+        "id": x["id"], "tag": TAGS[tag], "gate": x.get("obj", ""),
+        "day": x.get("day", ""), "jiang": j, "shi": s,
+        "jiangshi": x.get("jiangshi", ""),
+        "keti": "", "keti_tool": "",
+        "q": x.get("head", ""), "book": x.get("book", ""), "who": x.get("who", ""),
+        "verdict": "", "seg": "", "kind": "",
+        "text": x.get("text", ""),
     }
 
 
 def hit(r, a):
-    gate = r.get("gate") or r.get("obj") or ""
-    if a.gate and a.gate not in gate:
+    if a.src and r.get("src_tag") != a.src:
         return False
-    if a.day and not r.get("day", "").startswith(a.day):
+    if a.gate and a.gate not in (r.get("gate") or ""):
         return False
-    js = r.get("jiangshi") or ""
-    if a.jiang:
-        if r.get("src_tag") == "sy":
-            js = f'{r.get("jiang","")}将'
-        if not js.startswith(a.jiang):
-            return False
-    if a.shi:
-        if r.get("src_tag") == "sy":
-            js = f'{r.get("shi","")}时'
-        if not js.endswith(a.shi + "时"):
-            return False
-    if a.keti and a.keti not in (r.get("keti") or ""):
+    if a.day and not (r.get("day") or "").startswith(a.day):
+        return False
+    if a.jiang and r.get("jiang") != a.jiang:
+        return False
+    if a.shi and r.get("shi") != a.shi:
+        return False
+    if a.keti and a.keti not in (r.get("keti") or "") and a.keti not in (r.get("keti_tool") or ""):
         return False
     if a.book and a.book not in (r.get("book") or ""):
         return False
     if a.verdict and (r.get("verdict") or "") != a.verdict:
         return False
     if a.q:
-        blob = (r.get("q") or "") + (r.get("head") or "") + (r.get("text") or "")
+        blob = (r.get("q") or "") + (r.get("text") or "")
         if a.q not in blob:
             return False
     return True
@@ -109,9 +137,13 @@ def brief(r, n=110):
         head += f'｜{r["jiangshi"]}'
     if r["keti"]:
         head += f'｜课体 {r["keti"]}'
+    elif r["keti_tool"]:
+        head += f'｜工具标记 {r["keti_tool"]}'
     if r["verdict"]:
         head += f'｜结局 {r["verdict"]}'
-    if r["book"] and r["tag"] == "汇选":
+    if r.get("kind"):
+        head += f'｜［{r["kind"]}］'
+    if r["book"] and r["tag"] != "神言易":
         head += f'｜{r["book"]}'
     out = [head]
     if r["q"]:
@@ -124,12 +156,16 @@ def brief(r, n=110):
 
 def full(r):
     out = [f'[{r["id"]}] {r["tag"]}｜{r["gate"]}｜{r["day"]}{r["jiangshi"]}']
+    if r.get("kind"):
+        out.append("类型：" + r["kind"] + "（非单案，引用须说明）")
     if r["keti"]:
         out.append("课体：" + r["keti"])
+    if r["keti_tool"]:
+        out.append("工具标记：" + r["keti_tool"] + "（候选，未点名不算读）")
     if r["q"]:
         out.append("问：" + r["q"])
-    if r["book"] and r["tag"] == "汇选":
-        out.append(f'书：{r["book"]}　占者：{r["who"] or "—"}')
+    if r["book"]:
+        out.append(f'{r["book"]}　占者：{r["who"] or "—"}')
     out.append("—" * 30)
     out.append(r["text"])
     if r["seg"]:
@@ -141,35 +177,42 @@ def full(r):
 
 
 def stats(rows):
-    from collections import Counter
-    sy = [x for x in rows if x["src_tag"] == "sy"]
-    hz = [x for x in rows if x["src_tag"] == "hz"]
-    print(f"总计 {len(rows)} 案：神言易 {len(sy)}｜壬占汇选 {len(hz)}")
-    if sy:
-        print("\n神言易·门")
-        for k, v in Counter(x.get("gate") for x in sy).most_common():
-            print(f"  {k:6s} {v}")
-        print("神言易·结局")
-        for k, v in Counter(x.get("verdict") for x in sy).most_common():
-            print(f"  {k:4s} {v}")
+    print(f"总计 {len(rows)} 案：" + "｜".join(
+        f'{TAGS[t]} {sum(1 for x in rows if x["src_tag"] == t)}'
+        for t in FILES if any(x["src_tag"] == t for x in rows)))
+    for tag in ("shao", "sy"):
+        sub = [norm(x) for x in rows if x["src_tag"] == tag]
+        if not sub:
+            continue
+        print(f"\n{TAGS[tag]}·门")
+        for k, v in Counter(x["gate"] for x in sub).most_common():
+            print(f"  {str(k or '—'):6s} {v}")
+        print(f"{TAGS[tag]}·结局")
+        for k, v in Counter(x["verdict"] for x in sub).most_common():
+            print(f"  {str(k or '—'):4s} {v}")
+    hz = [norm(x) for x in rows if x["src_tag"] == "hz"]
     if hz:
-        print("\n壬占汇选·书（前 15）")
-        for k, v in Counter(x.get("book") for x in hz).most_common(15):
+        print("\n汇选·书（前 15）")
+        for k, v in Counter(x["book"] for x in hz).most_common(15):
             print(f"  {k:16s} {v}")
+    nk = sum(1 for x in rows if x.get("src_tag") == "shao" and x.get("keti"))
+    nt = sum(1 for x in rows if x.get("src_tag") == "shao" and x.get("keti_tool"))
+    print(f"\n邵案课体：原文点名 {nk}／工具标记 {nt}（共 342）")
 
 
 def main():
-    p = argparse.ArgumentParser(add_help=True, description="六壬案例库检索（1422 案）")
+    p = argparse.ArgumentParser(add_help=True, description="六壬案例库检索（1764 案）")
     p.add_argument("--stats", action="store_true", help="统计")
+    p.add_argument("--src", choices=list(FILES), help="限定库：shao／sy／hz")
     p.add_argument("--gate", help="门：病/婚/宅/失/行/财/试/官/讼/胎/来意…")
     p.add_argument("--day", help="日柱，如 甲午")
     p.add_argument("--jiang", help="月将，如 午")
     p.add_argument("--shi", help="时支，如 寅")
-    p.add_argument("--keti", help="课体，如 顾祖")
-    p.add_argument("--book", help="书名（汇选）")
-    p.add_argument("--verdict", help="结局：吉/凶/?（神言易）")
+    p.add_argument("--keti", help="课体，如 顾祖（含工具标记，输出会标注）")
+    p.add_argument("--book", help="书名（邵案/汇选）")
+    p.add_argument("--verdict", help="结局：成/凶/?（邵案）｜吉/凶/?（神言易）")
     p.add_argument("--q", help="关键词，搜问句与全文")
-    p.add_argument("--id", help="取全文，如 sy:A:700 / hz:12")
+    p.add_argument("--id", help="取全文，如 shao:12 / sy:A:700 / hz:12")
     p.add_argument("--limit", type=int, default=8)
     p.add_argument("--random", action="store_true", help="随机抽样")
     p.add_argument("--json", action="store_true")
@@ -179,7 +222,7 @@ def main():
     if not rows:
         sys.exit("找不到 data/ 下的案例库")
     if a.stats:
-        return stats(rows)
+        return stats([x for x in rows if not a.src or x["src_tag"] == a.src])
 
     if a.id:
         for x in rows:
@@ -189,6 +232,7 @@ def main():
         sys.exit("没有这个 id：" + a.id)
 
     res = [norm(x) for x in rows if hit(x, a)]
+    total = len(res)
     if a.random:
         random.shuffle(res)
     res = res[: a.limit]
@@ -198,7 +242,7 @@ def main():
     if not res:
         print("没有命中。放宽条件，或用 --q 关键词搜。")
         return
-    print(f"命中 {len(res)} 案（仅摘要；--id 取全文）\n")
+    print(f"命中 {total} 案，显示 {len(res)}（--id 取全文）\n")
     for r in res:
         print(brief(r))
         print()
