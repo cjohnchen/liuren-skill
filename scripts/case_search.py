@@ -24,7 +24,8 @@
   jiangshi  将时（午将申时）
   keti      课体（邵案原文点名＋神言易标注）
   keti_tool 工具枚举命中的课体（只是候选，原文没点名不算读）
-  verdict   结局：邵案「成/凶/?」（成＝所问之事成，非吉）｜神言易「吉/凶/?」
+  verdict   结局：神言易「吉/凶/?」（人工标注）
+  res_old   邵案旧结局标注（成/凶/?），机器初标未核准，只作粗筛
   seg       验案结局原文（神言易）
   text      盘＋原文断语（全文，--id 才出）
 
@@ -72,7 +73,8 @@ def norm(x):
             "jiangshi": f"{j}将{s}时" if j and s else "",
             "keti": x.get("keti", ""), "keti_tool": x.get("keti_tool", ""),
             "q": x.get("q", ""), "book": x.get("book", ""), "who": "",
-            "verdict": x.get("verdict", "?"), "seg": "",
+            "verdict": "", "seg": "",
+            "res_old": x.get("res_old", ""),
             "kind": x.get("kind", ""),
             "text": x.get("text", ""),
         }
@@ -85,7 +87,7 @@ def norm(x):
             "keti": x.get("keti", ""), "keti_tool": "",
             "q": x.get("q", ""), "book": x.get("sizhu", ""), "who": "",
             "verdict": x.get("verdict", "?"), "seg": x.get("seg", ""),
-            "kind": "",
+            "res_old": "", "kind": "",
             "text": x.get("text", ""),
         }
     j, s = split_js(x.get("jiangshi", ""))
@@ -95,7 +97,7 @@ def norm(x):
         "jiangshi": x.get("jiangshi", ""),
         "keti": "", "keti_tool": "",
         "q": x.get("head", ""), "book": x.get("book", ""), "who": x.get("who", ""),
-        "verdict": "", "seg": "", "kind": "",
+        "verdict": "", "seg": "", "res_old": "", "kind": "",
         "text": x.get("text", ""),
     }
 
@@ -141,6 +143,8 @@ def brief(r, n=110):
         head += f'｜工具标记 {r["keti_tool"]}'
     if r["verdict"]:
         head += f'｜结局 {r["verdict"]}'
+    if r.get("res_old"):
+        head += f'｜旧标 {r["res_old"]}（未核准）'
     if r.get("kind"):
         head += f'｜［{r["kind"]}］'
     if r["book"] and r["tag"] != "神言易":
@@ -173,6 +177,8 @@ def full(r):
         out.append("验：" + r["seg"])
     if r["verdict"]:
         out.append("结局：" + r["verdict"])
+    if r.get("res_old"):
+        out.append(f'旧标结局：{r["res_old"]}（机器初标，未逐案核准，以原文为准）')
     return "\n".join(out)
 
 
@@ -187,8 +193,9 @@ def stats(rows):
         print(f"\n{TAGS[tag]}·门")
         for k, v in Counter(x["gate"] for x in sub).most_common():
             print(f"  {str(k or '—'):6s} {v}")
-        print(f"{TAGS[tag]}·结局")
-        for k, v in Counter(x["verdict"] for x in sub).most_common():
+        key = "res_old" if tag == "shao" else "verdict"
+        print(f"{TAGS[tag]}·结局" + ("（旧标，未核准）" if tag == "shao" else ""))
+        for k, v in Counter(x.get(key) or "?" for x in sub).most_common():
             print(f"  {str(k or '—'):4s} {v}")
     hz = [norm(x) for x in rows if x["src_tag"] == "hz"]
     if hz:
