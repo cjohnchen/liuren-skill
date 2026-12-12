@@ -42,7 +42,7 @@ ln -s /path/to/liuren-skill ~/.claude/skills/liuren-duanke
 liuren-duanke/
 ├── SKILL.md            ← 入口，客户端靠 frontmatter 的 name/description 识别
 ├── README.md
-├── references/         ← 判据文档，按需读（31＝案例库用法）
+├── references/         ← 判据文档，按需读（31＝案例库用法、32＝sy 读法索引）
 ├── data/               ← 案例原文库：邵案 342 ＋ 神言易 601 ＋ 壬占汇选 821
 └── scripts/            ← 起盘、核盘、课名、命、自查、案例检索
 ```
@@ -106,6 +106,7 @@ python3 keming_name.py 乙亥 丑 辰
 | `scripts/jyq_ke_index.json` | 《集应钤》720 课目录索引（起盘后自动查书页） |
 | `scripts/case_search.py` | **案例检索**：按门／日柱／将时／课体／关键词查 1764 案原文（邵案 342／神言易 601／汇选 821）（`data/`） |
 | `references/31_案例库.md` | 案例库用法与引用规矩：只作旁证、不压判据、引必原句带 id |
+| `references/32_神言易读法索引.md` | sy 400 例读法索引：80 条按门＋11 条 C；认门后、落笔前查同门条；C 不进 p |
 
 ## 六、包里没有的（有意为之）
 

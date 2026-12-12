@@ -329,11 +329,11 @@ def _gate_norm(g):
 
 
 def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=None, yuejian=None,
-         ming2=None, nian2=None):
+         ming2=None, nian2=None, shehai=None):
     t = B.tianpan(jiang, shi)
     sk = B.sike(day, t)
     jb, _, _, _ = B.jiangbu(day, shi, t)
-    ch, mode = E.sanchuan(day, jiang, shi)
+    ch, mode = E.sanchuan(day, jiang, shi, rule=shehai)
     ks = B.kong(day)
     # 月建：以四柱月支为准（--jian 传）。未传则按「月将+3」估——8 案实测只中 1 案，
     # 因为月将随中气换、月建随节气换，二者差 3 或 4 支不等，估出来的月建会连带错「旺衰／填空／局按月令」。
@@ -661,7 +661,7 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
     _ns_names = []
     try:
         import keming_name as KN
-        _c, _m, _ns = KN.names(day, jiang, shi)
+        _c, _m, _ns = KN.names(day, jiang, shi, rule=shehai)
         _mode_s = _m
         _ns_names = [n for n, _why in _ns]
         # 课名与取传法分列：_m 是九宗门取传路径（贼克-涉害见机），传统课名在 _ns_names。
@@ -680,7 +680,7 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
             L.append(f"**课名**：无专名（取传法：{_m}，按课体读）")
         # 课体行（2026-12-06，166 检验）：专名课体与取传法分列。全库 68% 无专名课体，
         # 故判词「课体行」改为「有则写、无则写无」，此处给出一行明确的「有／无」。
-        _kt = KN.keti(day, jiang, shi)
+        _kt = KN.keti(day, jiang, shi, rule=shehai)
         # 强课体分两型（168 分门检验）：义不变＝压结构；义随门＝先定门义再压。压结构不压吉凶。
         _KT_YI = {"伏吟", "间传", "独足", "返吟", "顾祖", "闭口", "涉害", "极阴"}
         _KT_GATE = {"铸印", "昴星", "别责", "斩关"}
@@ -2463,7 +2463,7 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         if True:
             try:
                 import keming_name as _KN2
-                if "伏吟" in [n for n, _w in _KN2.names(day, jiang, shi)[2]]:
+                if "伏吟" in [n for n, _w in _KN2.names(day, jiang, shi, rule=shehai)[2]]:
                     L.append("**病门见伏吟＝不能行动**：伏而不起、卧床、断桥折腰（戊寅案断坐骨神经「不能行走」）。"
                              "先答「人还能不能动」，再谈缠绵。")
             except Exception:
@@ -4589,7 +4589,7 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         _nm = []
         try:
             import keming_name as _KN
-            _nm = [n for n, _w in _KN.names(day, jiang, shi)[2]]
+            _nm = [n for n, _w in _KN.names(day, jiang, shi, rule=shehai)[2]]
         except Exception:
             pass
         if "独足" in _nm:

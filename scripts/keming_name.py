@@ -149,9 +149,9 @@ def xun(day):
     return head, D[(D.index(head) + 9) % 12]
 
 
-def names(day, jiang, shi):
-    """返回 [(课名, 依据)]"""
-    ch, mode = E.sanchuan(day, jiang, shi)
+def names(day, jiang, shi, rule=None):
+    """返回 [(课名, 依据)]；rule 见 engine.pick()。"""
+    ch, mode = E.sanchuan(day, jiang, shi, rule=rule)
     t = E.tp(jiang, shi)
     sk = E.sike(day, t)
     gan, zhi = day[0], day[1]
@@ -298,9 +298,9 @@ KT_NAMES = ('伏吟', '返吟', '昴星', '别责', '涉害',
             '天网', '天网自裹', '六仪', '登三天', '斩关')
 
 
-def keti(day, jiang, shi):
+def keti(day, jiang, shi, rule=None):
     """返回专名课体 [(名, 依据)]；无则 []。不含量传路径。"""
-    ch, _mode, ns = names(day, jiang, shi)
+    ch, _mode, ns = names(day, jiang, shi, rule=rule)
     out = [(n, w) for n, w in ns if n in KT_NAMES]
     got = {n for n, _ in out}
     t = E.tp(jiang, shi)
@@ -320,8 +320,8 @@ def keti(day, jiang, shi):
     return out
 
 
-def text(day, jiang, shi, gate=None):
-    ch, mode, ns = names(day, jiang, shi)
+def text(day, jiang, shi, gate=None, rule=None):
+    ch, mode, ns = names(day, jiang, shi, rule=rule)
     L = [f"**课名**（{mode}）" + ('：' + '；'.join(f'{n}＝{m}' for n, m in ns) if ns else '：无专名')]
     if ns:
         L.append('　本义：' + '｜'.join(f'{n}＝{MEAN.get(n, "待查")}' for n, _ in ns))

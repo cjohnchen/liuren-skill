@@ -35,6 +35,25 @@ def xing(z):
 
 FLAGS = {"xing": True, "mao": True, "bazhuan": True, "jianji": True, "moxiu": True}
 
+# 涉害取用规则：
+#   "meng"  孟仲季优先——临孟取（见机）→ 临仲取（察微）→ 余取（缀瑕），
+#           同类内再比涉害深浅；全同则复等（刚日干上、柔日支上）。
+#   "depth" 涉害深浅优先——先比涉害重数，深浅同再按孟→仲→季（旧法，保留）。
+SHEHAI_RULE = "meng"
+
+
+def set_shehai_rule(rule):
+    """切换涉害取用规则；返回切换后的规则名。"""
+    global SHEHAI_RULE
+    r = str(rule or "").strip().lower()
+    if r in ("meng", "孟", "孟仲季", "jianji"):
+        SHEHAI_RULE = "meng"
+    elif r in ("depth", "深浅", "涉害深浅", "shenqian"):
+        SHEHAI_RULE = "depth"
+    else:
+        raise ValueError("涉害规则只能是 meng（孟仲季）或 depth（涉害深浅）")
+    return SHEHAI_RULE
+
 FIXZ = {"西": "酉", "卵": "卯", "已": "巳", "戍": "戌", "末": "未", "卬": "卯"}
 
 
@@ -82,14 +101,64 @@ def shehai(day, t, cand):
     return sc
 
 
-def pick(day, t, us, tag):
-    """多候选：比用 → 涉害 → 见机（临孟）→ 察微（临仲）→ 缀瑕"""
+def _uniq(seq):
+    out = []
+    for x in seq:
+        if x not in out:
+            out.append(x)
+    return out
+
+
+def _deepest(pool, sc):
+    mx = max(sc[u] for u in pool)
+    return [u for u in pool if sc[u] == mx]
+
+
+def _tie(day, t, cand, tag, sc):
+    """同类候选：先比涉害深浅；仍同则复等（刚日干上、柔日支上）。"""
+    if len(cand) == 1:
+        return cand[0], tag, str(sc)
+    deep = _deepest(cand, sc)
+    if len(deep) == 1:
+        return deep[0], tag, str(sc)
+    gu = t[JI[day[0]]]          # 干上神
+    zhi = t[day[1]]             # 支上神
+    pref, other = (gu, zhi) if yang(day) else (zhi, gu)
+    if pref in deep:
+        return pref, tag, str(sc)
+    if other in deep:
+        return other, tag, str(sc)
+    return deep[0], tag, str(sc)
+
+
+def pick(day, t, us, tag, rule=None):
+    """多候选：比用 → 涉害。
+
+    rule="meng"（默认）：孟仲季优先——临孟取（见机）→ 临仲取（察微）→
+                         余取（缀瑕）；同类内再比涉害深浅。
+    rule="depth"       ：涉害深浅优先——先比深浅，深浅同再按孟→仲→季（旧法）。
+    """
+    rule = SHEHAI_RULE if rule is None else rule
+    if rule not in ("meng", "depth"):
+        raise ValueError("涉害规则只能是 meng 或 depth")
     if len(us) == 1:
         return us[0], tag + "独用", ""
     bs = [u for u in us if bi(day, u)]
     if len(bs) == 1:
         return bs[0], tag + "比用", ""
     pool = bs if bs else us
+
+    if rule == "meng":
+        cands = _uniq(pool)
+        sc = shehai(day, t, cands)
+        inv = {v: k for k, v in t.items()}
+        for cats, nm in ((MENG, "见机"), (ZHONG, "察微")):
+            sub = [u for u in cands if inv[u] in cats]   # 临地盘孟／仲位
+            if sub:
+                return _tie(day, t, sub, tag + "涉害" + nm, sc)
+        return _tie(day, t, cands, tag + "涉害缀瑕", sc)
+
+    # 旧法：涉害深浅优先，保留原样
     sc = shehai(day, t, pool)
     mx = max(sc.values())
     deep = [u for u in pool if sc[u] == mx]
@@ -105,24 +174,24 @@ def pick(day, t, us, tag):
     return deep[0], tag + "涉害缀瑕", str(sc)
 
 
-def chu(day, jiang, shi):
-    """定初传，返回 (初传, 取用法名, 说明)"""
+def chu(day, jiang, shi, rule=None):
+    """定初传，返回 (初传, 取用法名, 说明)；rule 见 pick()。"""
     t = tp(jiang, shi)
     sk = sike(day, t)
     zei = [u for dn, u in sk if ke(dn, WXZ[u])]
     kk = [u for dn, u in sk if ke(WXZ[u], dn)]
     if jiang == shi:                                     # 伏吟
         if zei or kk:
-            return pick(day, t, zei or kk, "伏吟有克-")
+            return pick(day, t, zei or kk, "伏吟有克-", rule)
         return (t[JI[day[0]]] if yang(day) else t[day[1]]), "伏吟-自任自信", ""
     if (D.index(jiang) - D.index(shi)) % 12 == 6:        # 返吟
         if zei or kk:
-            return pick(day, t, zei or kk, "返吟有克-")
+            return pick(day, t, zei or kk, "返吟有克-", rule)
         return MA[day[1]], "返吟-无亲取马", ""
     # 贼克
     us = zei if zei else kk
     if us:
-        return pick(day, t, us, ("贼克-" if zei else "克克-"))
+        return pick(day, t, us, ("贼克-" if zei else "克克-"), rule)
     # 八专：干支同位，止有二课，无克则刚日干上顺数三、柔日四课上逆数三
     if JI[day[0]] == day[1] and FLAGS["bazhuan"]:
         if yang(day):
@@ -155,8 +224,8 @@ def chu(day, jiang, shi):
     return inv["酉"], "昴星-冬蛇掩目", ""
 
 
-def sanchuan(day, jiang, shi):
-    c1, mode, note = chu(day, jiang, shi)
+def sanchuan(day, jiang, shi, rule=None):
+    c1, mode, note = chu(day, jiang, shi, rule)
     if not c1:
         return None, mode
     t = tp(jiang, shi)
