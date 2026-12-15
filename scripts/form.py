@@ -9,10 +9,10 @@
 """
 import sys, json, re, os, datetime
 
-# ── 节气定月建／月将（2024–2027 精表；1900–2100 扩展表）─────────────────
+# ── 节气定月建／月将（2024–2027）──────────────────────────────────────────
 # 2026-12-06 立：占课日期一给，月建（按「节」换）与月将（按「中气」换）都能唯一确定，
 # 不许再让调用者手传 --jian，也不许缺参时拿「月将+3」静默估。缺参直接拒绝出旺衰。
-# 边界日以本表为准；2024–2027 以外用 jieqi_ext（同源日期）补足 1900–2100，表外仍报错，不猜。
+# 边界日以本表为准；表外年份报错，不猜。
 JIEQI = {
     2024: [(1,6,"小寒"),(1,20,"大寒"),(2,4,"立春"),(2,19,"雨水"),(3,5,"惊蛰"),(3,20,"春分"),
            (4,4,"清明"),(4,19,"谷雨"),(5,5,"立夏"),(5,20,"小满"),(6,5,"芒种"),(6,21,"夏至"),
@@ -36,27 +36,15 @@ JIE_JIAN = {"立春":"寅","惊蛰":"卯","清明":"辰","立夏":"巳","芒种"
 ZHONG_JIANG = {"大寒":"子","雨水":"亥","春分":"戌","谷雨":"酉","小满":"申","夏至":"未",
                "大暑":"午","处暑":"巳","秋分":"辰","霜降":"卯","小雪":"寅","冬至":"丑"}
 
-try:
-    from jieqi_ext import JIEQI_EXT
-except ImportError:  # 独立拷出 form.py 时仍可用 2024–2027
-    JIEQI_EXT = {}
-
-
-def jieqi_events(y):
-    """某公历年的二十四节气：2024–2027 取精表，其余取 1900–2100 扩展表。"""
-    if y in JIEQI:
-        return JIEQI[y]
-    return JIEQI_EXT.get(y, ())
-
 
 def jianjiang_from_date(y, m, d):
-    """公历日期 → (月建, 月将)。节气表覆盖 1900–2100；表外返回 (None, None)，不猜。"""
-    if y not in JIEQI and y not in JIEQI_EXT:
+    """公历日期 → (月建, 月将)。节气表覆盖 2024–2027；表外返回 (None, None)，不猜。"""
+    if y not in JIEQI:
         return None, None
     dt = datetime.date(y, m, d)
     ev = []
     for yy in (y - 1, y, y + 1):
-        for mm, dd, nm in jieqi_events(yy):
+        for mm, dd, nm in JIEQI.get(yy, []):
             ev.append((datetime.date(yy, mm, dd), nm))
     ev.sort()
     jian = jiang = None
@@ -3594,11 +3582,11 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
             L.append("**有官无印**：有位无凭（官作鬼）——先补文书／资格，别急着上任。")
         # 官门：帘幕临干／魁度天门（2026-11-27 吉问批 #571 立）
         if gate == "官":
-            if gs in ("丑", "未") or jb.get(gs) == "贵人":
+            if gs in SS.GUI.get(day[0], ()) or jb.get(gs) == "贵人":
                 L.append(f"**帘幕贵人临干（干上{gs}）＝下野而不从政**：「**帘幕临干，主落选**」"
                          "（571 原文断语第一句）。官门问竞选／任职，贵人临干**不作「有贵人帮」读**，"
-                         "作「贵而不用、退居不任」读（丑未即贵神本位，不问乘何将——571 干上丑，"
-                         "工具排天空、原文排昼贵，天将层有差，位不变）。571 案我写「对手在旁、票数不如」，"
+                         "作「贵而不用、退居不任」读（帘幕贵人＝本日天乙贵人，按日干起：甲戊庚丑未／乙己子申／丙丁亥酉／壬癸卯巳／辛寅午；丑未只在甲戊庚日成立——571 干上丑，"
+                         "工具排天空、原文排昼贵，天将层有差，贵位不变）。571 案我写「对手在旁、票数不如」，"
                          "方向蒙对，但没读出这一句，机制是空的。")
             if ch[2] == "戌" and inv.get("戌") == "亥":
                 L.append("**魁度天门**（末传戌＝天魁，临地盘亥＝天门）＝**终见阻隔不通**：「末传魁度天门，"
@@ -5207,8 +5195,8 @@ def main():
             sys.exit("✗ --date 格式应为 YYYY-MM-DD，收到：%s" % _ds)
         _y, _mo, _d = (int(x) for x in _m.groups())
         _jd, _jr = jianjiang_from_date(_y, _mo, _d)
-        if _jd is None or _jr is None:
-            sys.exit("✗ 节气表只覆盖 1900–2100（且需前一中气可查），%d 年该日不在表内；请补节气表或手传 --jian。" % _y)
+        if _jd is None:
+            sys.exit("✗ 节气表只覆盖 2024–2027，%d 年不在表内；请补节气表或手传 --jian。" % _y)
         if jiang != _jr:
             print("⚠ 月将 %s 与 --date %s 推得 %s 冲突，以 --date 为准。" % (jiang, _ds, _jr))
             jiang = _jr
