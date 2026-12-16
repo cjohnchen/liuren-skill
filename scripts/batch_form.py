@@ -16,6 +16,7 @@ import json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import form as F
+import pollution_guard as PG
 
 GZ = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥"
 
@@ -50,6 +51,9 @@ def cases():
 
 
 def sizhu(raw):
+    m = re.search(r"([%s]{2})年\s*([%s]{2})月\s*([%s]{2})日\s*([%s]{1,2})时" % (GZ, GZ, GZ, GZ), raw)
+    if m:
+        return m.groups()
     m = re.search(r"([%s]{2})\s+([%s]{2})\s+([%s]{2})\s+([%s]{2})" % (GZ, GZ, GZ, GZ), raw)
     return m.groups() if m else ("", "", "", "")
 
@@ -84,6 +88,13 @@ def main():
     out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None
     if out:
         os.makedirs(out, exist_ok=True)
+    # 污染前置过滤：整批案号＋可选答案关键词，生成每案时剔除同批引例，只留方法句
+    batch_nos = PG.norm_nos(k.get("no") for k in keys)
+    batch_kws = PG.collect_keywords(keys)
+    if "--answers" in sys.argv:
+        _ap = sys.argv[sys.argv.index("--answers") + 1]
+        batch_kws.extend(PG.collect_keywords(json.load(open(_ap, encoding="utf-8"))))
+    batch_kws = list(dict.fromkeys(k for k in batch_kws if str(k).strip()))
     for k in keys:
         # 2026-11-27 其他门第四批立：allow 每案自带门。
         # 「其他」是抽题桶，不是门——一律按「其他」跑，婚门解离、考门志愿位、生死门墓门开全都不触发，
@@ -115,7 +126,8 @@ def main():
                      ming=(k.get("ming") or "")[-1:] or None,
                      nian=(k.get("nian") or "")[-1:] or None,
                      ming2=(k.get("ming2") or "")[-1:] or None,
-                     nian2=(k.get("nian2") or "")[-1:] or None)
+                     nian2=(k.get("nian2") or "")[-1:] or None,
+                     forbid_nos=batch_nos, forbid_keywords=batch_kws)
         print(txt)
         # 古例批：语料按「讼」字归类，实际问事是占平生／占宅／流年。
         # 再按 real_gate 跑一遍对应门的判据，两套并看，预测以实际问事为准。
@@ -129,7 +141,8 @@ def main():
                           ming=(k.get("ming") or "")[-1:] or None,
                           nian=(k.get("nian") or "")[-1:] or None,
                           ming2=(k.get("ming2") or "")[-1:] or None,
-                          nian2=(k.get("nian2") or "")[-1:] or None)
+                          nian2=(k.get("nian2") or "")[-1:] or None,
+                          forbid_nos=batch_nos, forbid_keywords=batch_kws)
             print(txt2)
             txt += "\n" + "=" * 70 + "\n### 同一盘·按实际问事（%s）用「%s」门判据\n" % (rg, gate2) + txt2
         if out:

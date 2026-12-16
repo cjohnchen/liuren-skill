@@ -8,6 +8,7 @@
       既无 --date 又无 --jian：只出四课三传，拒绝旺衰／月煞／门用（不再按「月将+3」静默估）。
 """
 import sys, json, re, os, datetime
+import pollution_guard as PG
 
 # ── 节气定月建／月将（2024–2027）──────────────────────────────────────────
 # 2026-12-06 立：占课日期一给，月建（按「节」换）与月将（按「中气」换）都能唯一确定，
@@ -329,7 +330,7 @@ def _gate_norm(g):
 
 
 def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=None, yuejian=None,
-         ming2=None, nian2=None, shehai=None):
+         ming2=None, nian2=None, shehai=None, forbid_nos=None, forbid_keywords=None):
     t = B.tianpan(jiang, shi)
     sk = B.sike(day, t)
     jb, _, _, _ = B.jiangbu(day, shi, t)
@@ -4249,15 +4250,15 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         L.append(f"**财门九问**（财＝{gan}日我克{cai_wx}，即 {'、'.join(cai_zhi)}）")
         # 三条出路（2026-11-28 现代壬占辑录 28 案 64.8% 立，七判反同型）
         L.append("**〇最前 财的三条出路，有一即「成」（2026-11-28 现代壬占 28 案立）**："
-                 "① **财传干**＝到手（48「支财又传干，财最终流到日干手里」，巳时得财）；"
-                 "② **传出之神生财**＝有后援（166 申财被两火夹克，传出戌土生之，实卖掉）；"
-                 "③ **末传不空且不生鬼**＝有终局（219 财闭口，末传丁火冲开，实退款成）。"
+                 "① **财传干**＝到手（支财传干，财最终流到日干手里）；"
+                 "② **传出之神生财**＝有后援（财受夹克而传出之神生财，仍作有后援）；"
+                 "③ **末传不空且不生鬼**＝有终局（闭口被末传冲开亦作有终局）。"
                  "★ **财空／财绝／财胎／财被夹克，只否「现在好」，不否「最终成」**——七案判反全在此。"
                  "另三条：**胎＝刚起**不是不成（发用为财＋占时同支＝当日得财）；"
                  "**身弱只作过程、不否结果**（★ 2026-11-28 cai20 实测 8 案：干死／囚者实际成 4、不成 4＝零信息；"
-                 "47「银行量人不借」是单案，不可当通则）——日干休囚／坐墓／禄空＝**办起来吃力、要托人**，"
+                 "单案「银行量人不借」不可当通则）——日干休囚／坐墓／禄空＝**办起来吃力、要托人**，"
                  "不写「担不起所以不成」；"
-                 "**求财看禄、讨债看支上**（175 德禄发用赢 1900、220 禄陷空不给退、21 支上全空＝没诚意）；"
+                 "**求财看禄、讨债看支上**（德禄发用＝得、禄陷空＝不给退、支上全空＝没诚意；只留方法句）；"
                  "问「多少」必须给数（财支数×旺衰，休囚减半）。")
         # 财全不入课传（2026-11-28 功名 b9 的 331 投资案立）
         _cai_all = [z for z in (gs, gy, zs, zy, *ch) if z in cai_zhi]
@@ -4447,7 +4448,7 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
                      "（48 卖符得财／166 卖掉／186 谈成／219 退还／238 拿一万／310 挣生活费／381 赚 8500 全在此列）。"
                      "**→ 只读过程：钱到了也要付代价、要过一道坎；不作成败判据。**"
                      "**先查三条出路再谈钓饵**：① 财传干（钱回我手）；② 传出之神生财（有后援）；"
-                     "③ 末传不空且不生鬼（有终局）——任一条成立即不作「取不到」论（219 财鬼同传＋末传丁火冲开闭口，实退款成）。")
+                     "③ 末传不空且不生鬼（有终局）——任一条成立即不作「取不到」论（只留方法句，不写案号结果）。")
         elif gui:
             L.append(f"③ 传中有鬼（{('、'.join(gui))}）而财不入传：鬼只是阻，不夺财；"
                      "但若鬼临干克身，主官事／纠纷，不是财事。")
@@ -5160,7 +5161,12 @@ def form(day, jiang, shi, gate, ming=None, age=None, sex="男", year=None, nian=
         alt = "、".join(f"{z}={B.changsheng_alt(gan, z)}" for z in ("寅", "卯", "辰", "巳", "午", "申"))
         L.append(f"**土长生已定申起顺行**（全库断言 76.2%，己日 86%）。旧派备查：{alt}。"
                  "遇死／墓／绝断死亡、断产期时，可双语并记，但**默认取申起**。")
-    return "\n".join(L)
+    out = "\n".join(L)
+    if forbid_nos or forbid_keywords:
+        out, _cut = PG.filter_text_count(out, forbid_nos, forbid_keywords)
+        if _cut:
+            print("⚠ 污染前置过滤：删除 %d 行同批案号／关键词引例" % _cut, file=sys.stderr)
+    return out
 
 
 def main():
