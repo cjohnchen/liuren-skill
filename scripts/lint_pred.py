@@ -11,6 +11,7 @@
   神煞点名／局／偏向／此刻·终局／限／凶结构／p 分辨率／另一读／合冲
   次客／易简／夹拱／课眼／罗网财（条件触发：写了标记才校验）
   五宫（干／支／初／中／末，无条件必填）
+  命题卡／三态／候选表／校准（2026-12-16 十批共性执行硬化，默认强制）
 
 用法：
   python3 tools/lint_pred.py data/rej12_pred.md
@@ -535,6 +536,126 @@ def check_kong(blk):
     return bad
 
 
+def labeled_val(line, label):
+    """取「标签＝值」的值，值到下一个｜/|/；/; 或行尾止。"""
+    m = re.search(label + r"\s*[＝=]\s*([^｜|；;\n]*)", line)
+    return m.group(1).strip() if m else None
+
+
+# ---- 十批共性执行硬化：四项交卷前硬检（2026-12-16 立，默认强制；--legacy 跳过）----
+# 十批共性复盘见 /data/xianren_blind/common_issues_10.md：
+# 1) 命题卡（多域多主体多阶段没拆）2) 三态（唯一否决不成立反推成失败）
+# 3) 候选表（方向对细项错吃掉 28 个 0.5）4) 校准（p 均值系统性低于基率）
+# 它们此前只是总则文字，没有字段；现在必须逐案写成可校验行。
+PLACEHOLDER = re.compile(r"[＿_]{2,}|\?\?|待定|TBD|xxx", re.I)
+PLACEHOLDER_STRICT = re.compile(r"[＿_]{2,}|\?\?|待定|未定|TBD|xxx", re.I)
+
+PROP = re.compile(r"命题卡[*\s]*[：:]\s*([^\n]*)")
+ST3 = re.compile(r"三态[*\s]*[：:]\s*([^\n]*)")
+CAND = re.compile(r"候选表[*\s]*[：:]\s*([^\n]*)")
+CALIB = re.compile(r"校准[*\s]*[：:]\s*([^\n]*)")
+CAND_TIME = re.compile(r"何时|何日|几时|什么时候|什么时间|应期|产期|哪天|哪日|多久|几月|何月|几年|几号")
+
+
+def check_propcard(blk):
+    m = PROP.search(blk)
+    if not m:
+        return ["未写「命题卡：」行（主问＝…｜对象＝…｜阶段＝…｜子问＝…）"]
+    line = m.group(1)
+    errs = []
+    for lab in ("主问", "对象", "阶段", "子问"):
+        v = labeled_val(line, lab)
+        if v is None:
+            errs.append(f"命题卡缺「{lab}＝」")
+        elif not v.strip() or PLACEHOLDER_STRICT.search(v):
+            errs.append(f"命题卡「{lab}」为空或留着占位符")
+    return errs
+
+
+def check_santai(blk):
+    m = ST3.search(blk)
+    if not m:
+        return ["未写「三态：」行（第一否决＝成立／不成立／不适用｜核心位＝…｜核心判＝成／不成／未定）"]
+    line = m.group(1)
+    errs = []
+    fv = labeled_val(line, "第一否决")
+    cp = labeled_val(line, "核心位")
+    cj = labeled_val(line, "核心判")
+    if fv is None:
+        errs.append("三态行缺「第一否决＝」（成立／不成立／不适用）")
+    elif not re.match(r"^(成立|不成立|不适用)(?=$|[（(：:\s，,。；;／/])", fv):
+        errs.append("三态行「第一否决」须为 成立／不成立／不适用 之一")
+    if cp is None or not cp.strip() or PLACEHOLDER.search(cp):
+        errs.append("三态行缺「核心位＝」（须点名本门核心成败位与盘面实空旺衰，不得空写）")
+    if cj is None:
+        errs.append("三态行缺「核心判＝」（成／不成／未定）")
+    elif not re.match(r"^(成|不成|未定)(?=$|[（(：:\s，,。；;／/])", cj):
+        errs.append("三态行「核心判」须为 成／不成／未定 之一")
+    if fv and re.match(r"^(不成立|不适用)", fv) and "仍未定" not in line:
+        errs.append("第一否决为不成立／不适用，须写「仍未定」并继续过核心成败位（禁止反推成终局失败）")
+    return errs
+
+
+def check_cand(blk):
+    m = CAND.search(blk)
+    if not m:
+        return ["未写「候选表：」行（应期＝…｜位置＝…｜数量＝…｜类型＝…；不适用写「不适用」或「无」）"]
+    line = m.group(1)
+    errs = []
+    vals = {}
+    for lab in ("应期", "位置", "数量", "类型"):
+        v = labeled_val(line, lab)
+        if v is None:
+            errs.append(f"候选表缺「{lab}＝」")
+        elif not v.strip() or PLACEHOLDER_STRICT.search(v):
+            errs.append(f"候选表「{lab}」为空或留着占位符")
+        vals[lab] = v or ""
+    yq = vals.get("应期", "").strip()
+    if yq:
+        is_na = bool(re.match(r"^(不适用|无)(?=$|[（(：:\s，,。；;／/、])", yq))
+        # 只看题面（标题行＋命题卡行），免得判词正文里的「应期」把非应期题也卡死
+        qhead = blk.split("\n", 1)[0]
+        pm = PROP.search(blk)
+        if pm:
+            qhead += "\n" + pm.group(0)
+        if CAND_TIME.search(qhead) and is_na:
+            errs.append("题面问时间（何时／何日／应期／产期／多久等），候选表应期不得写不适用／无")
+        if not is_na and len([x for x in re.split(r"[/／、；;，,]", yq) if x.strip()]) < 2:
+            errs.append("候选表应期须列 ≥2 个候选（用「／」或「、」分隔），禁止单点硬押")
+    return errs
+
+
+def check_calib(blk):
+    m = CALIB.search(blk)
+    if not m:
+        return ["未写「校准：」行（起点＝…｜调整＝…｜p＝…）"]
+    line = m.group(1)
+    errs = []
+    start = labeled_val(line, "起点")
+    adj = labeled_val(line, "调整")
+    pv = labeled_val(line, r"[pP]")
+    if start is None or not start.strip() or PLACEHOLDER_STRICT.search(start):
+        errs.append("校准行缺「起点＝」（写池／门基率；无基率写「无，按0.5」）")
+    elif not re.search(r"基率|池|门|0\.5", start):
+        errs.append("校准行「起点」须写池／门基率（无则写「无，按0.5」）")
+    if adj is None or not adj.strip() or PLACEHOLDER_STRICT.search(adj):
+        errs.append("校准行缺「调整＝」（写证据方向与幅度，或「无调整」）")
+    if pv is None:
+        errs.append("校准行缺「p＝…」")
+    else:
+        mm = re.match(r"\s*([0-9](?:\.[0-9]+)?|\.[0-9]+)", pv)
+        if not mm:
+            errs.append("校准行「p」须为 0–1 数值")
+        else:
+            v = float(mm.group(1))
+            if not (0 <= v <= 1):
+                errs.append("校准行 p 超出 0–1")
+            tm = PRES.search(blk.split("\n", 1)[0])
+            if tm and abs(v - float(tm.group(1))) > 1e-9:
+                errs.append("校准行 p=%s 与标题 p=%s 不一致" % (mm.group(1), tm.group(1)))
+    return errs
+
+
 def lint(path, gate="single", legacy=False):
     # legacy=True：跳过 2026-11-30 之后新增的流程卡口（偏向/层次/限），只查老三样。
     # 历史 pred 已封存、不回改；复跑旧批时用它，避免「按新规全灭」的假失败。
@@ -564,15 +685,19 @@ def lint(path, gate="single", legacy=False):
         ky = [] if legacy else check_ky(blk)
         ln = [] if legacy else check_ln(blk)
         ss = [] if legacy else check_ss(blk)
+        pc = [] if legacy else check_propcard(blk)
+        st = [] if legacy else check_santai(blk)
+        cd = [] if legacy else check_cand(blk)
+        cb = [] if legacy else check_calib(blk)
         dw = check_dw(blk)
         if dw_on and not DW_DEF.search(blk):
             dw = dw + ["本文件已启用三行格式，本案却整段没写——不许挑着写"]
         if (miss or kb or se or ax or ju or sx or bi or ly or lm or xg or pr or du
-                or hh or ck or yj or jg or wg or ky or ln or ss or dw):
-            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss, dw))
+                or hh or ck or yj or jg or wg or ky or ln or ss or pc or st or cd or cb or dw):
+            bad.append((n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss, pc, st, cd, cb, dw))
     total = len(bs)
     print(f"{path} [{gate}]: {total - len(bad)}/{total} 案过检")
-    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss, dw in bad:
+    for n, miss, kb, se, ax, ju, sx, bi, ly, lm, xg, pr, du, hh, ck, yj, jg, wg, ky, ln, ss, pc, st, cd, cb, dw in bad:
         if miss:
             print(f"  案{n} 缺：{'、'.join(m[0] for m in miss)}")
             for k, why in miss:
@@ -615,6 +740,14 @@ def lint(path, gate="single", legacy=False):
             print(f"  案{n} 罗网财：{e}")
         for e in ss:
             print(f"  案{n} 生死：{e}")
+        for e in pc:
+            print(f"  案{n} 命题卡：{e}")
+        for e in st:
+            print(f"  案{n} 三态：{e}")
+        for e in cd:
+            print(f"  案{n} 候选表：{e}")
+        for e in cb:
+            print(f"  案{n} 校准：{e}")
         for e in dw:
             print(f"  案{n} 总纲：{e}")
     return total - len(bad), total
